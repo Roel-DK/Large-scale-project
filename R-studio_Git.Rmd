@@ -1,0 +1,44 @@
+---
+title: "Git_R"
+output: html_document
+date: "2026-11-26"
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(dplyr)
+library(ggplot2)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r}
+dataset <- read_csv("NHANES_20212023_merged_filtered.csv")
+head(dataset)
+names <- read_csv("data_filtered.csv")
+head(names)
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r}
+data_filtered <- dataset %>% 
+  mutate(bp1 = BPXOSY1 - BPXODI1) %>%
+  mutate(bp2 = BPXOSY2 - BPXODI2) %>%
+  mutate(bp3 = BPXOSY3 - BPXODI3) %>%
+  mutate(avg_bp = (bp1 + bp2 + bp3)/3) %>%
+  filter(RIDAGEYR >= 16) %>%
+  select(avg_bp, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) %>%
+  drop_na()
+data_filtered <- data_filtered %>%
+  filter(LBXHSCRP < 20)
+data_filtered
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
