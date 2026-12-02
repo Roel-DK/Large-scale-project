@@ -1,0 +1,164 @@
+---
+title: "Project_markdown"
+output: html_document
+date: "2026-11-19"
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(dplyr)
+library(ggplot2)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r}
+dataset <- read_csv("NHANES_20212023_merged_filtered.csv")
+head(dataset)
+names <- read_csv("data_filtered.csv")
+head(names)
+
+```
+
+## Including Plots
+
+```{r}
+#"LBXCOT", "LBDCOTLC", "LBXHCOT","LBDHCOLC"]
+# 
+dataset %>%
+  select("LBXCOT", "LBDCOTLC", "LBXHCOT","LBDHCOLC", "LBXWBCSI")
+```
+
+
+```{r}
+dataset %>% ggplot(aes(x = RIDAGEYR))+
+    geom_histogram()
+```
+```{r}
+dataset %>%
+  group_by(RIDAGEYR) %>%
+  summarise(TOTAL = sum(LBXCOT)) %>%
+  ggplot(aes(x = RIDAGEYR, y = TOTAL)) +
+  geom_bar()
+```
+```{r}
+dataset %>%
+  drop_na(LBXCOT, RIDAGEYR) %>%
+  group_by(RIDAGEYR) %>%
+  summarise(mean_nicotine = mean(LBXCOT), .groups = "drop") %>%
+  ggplot(aes(x = RIDAGEYR, y = mean_nicotine)) +
+  geom_col() +
+  labs(
+      x = "Age group",
+      y = "Mean nicotine"
+    )
+  
+```
+```{r}
+dataset %>%
+  drop_na(LBXCOT, RIDAGEYR) %>%
+  mutate(
+    age_group = cut(
+      RIDAGEYR,
+      breaks = seq(20, 90, by = 10),
+      include.lowest = TRUE
+    )
+  ) %>%
+  group_by(age_group) %>%
+  summarise(mean_nicotine = mean(LBXCOT), .groups = "drop") %>%
+  ggplot(aes(x = age_group, y = mean_nicotine)) +
+  geom_col() +
+  labs(
+    x = "Age group",
+    y = "Mean nicotine"
+  ) +
+  theme_minimal()
+```
+```{r}
+Dataset_oud = dataset %>%
+  filter(RIDAGEYR > 18) %>%
+  drop_na(LBXCOT, RIDAGEYR) %>%
+  group_by(RIDAGEYR) %>%
+  summarise(mean_nicotine = mean(LBXCOT), .groups = "drop") %>%
+  ggplot(aes(x = RIDAGEYR, y = mean_nicotine)) +
+  geom_col() +
+  labs(
+      x = "Age group",
+      y = "Mean nicotine"
+    )
+Dataset_oud
+  
+```
+
+```{r}
+dataset <- dataset %>%
+  mutate(
+    smoker = if_else(LBXCOT >= 25, "smoker", "non-smoker")
+  )
+
+dataset %>%
+  drop_na(RIDAGEYR, smoker) %>%
+  mutate(age_group = cut(
+    RIDAGEYR,
+    breaks = seq(20, 90, by = 10),
+    include.lowest = TRUE
+  )) %>%
+  ggplot(aes(x = age_group, fill = smoker)) +
+  geom_bar(position = "fill") +
+  labs(
+    x = "Age group",
+    y = "Count",
+    fill = "Smoking status"
+  ) +
+  theme_minimal()
+
+```
+
+bloodpressure diastole: 
+BPXODI1
+BPXODI2
+BPXODI3
+bloodpressure systole:
+BPXOSY1
+BPXOSY2
+BPXOSY3
+bp:avg_bp
+Witte bloedcellen: LBXWBCSI
+Lymfocyten: LBXLYPCT
+CRP: LBXHSCRP
+
+
+
+```{r}
+data_filtered <- dataset %>% 
+  mutate(avg_sys = (BPXOSY1 + BPXOSY2 + BPXOSY3)/3) %>%
+  filter(RIDAGEYR >= 16) %>%
+  select(avg_sys, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) %>%
+  drop_na()
+data_filtered <- data_filtered %>%
+  filter(LBXHSCRP < 20)
+data_filtered
+```
+
+```{r}
+data_filtered %>%
+  filter(LBXHSCRP < 20) %>%
+  ggplot(aes(x = LBXHSCRP, y = ""))+
+  geom_jitter() +
+  theme_classic()
+```
+```{r}
+
+```
+
+
+
+
+
+
+
+
