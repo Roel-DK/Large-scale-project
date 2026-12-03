@@ -156,9 +156,263 @@ data_filtered %>%
 ```
 
 PART 2: Testing research question
+```{r}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(tidyverse)
+library(car)
+```
 
+```{r}
+data_filtered <- data %>% 
+  drop_na(BPXOSY3) %>%
+  mutate(avg_sys_bp = (BPXOSY1 + BPXOSY2 + BPXOSY3) / 3) %>%
+  filter(RIDAGEYR >= 16) %>%
+  select(avg_sys_bp, RIDAGEYR, LBXCOT) %>%
+  drop_na()
 
+data_filtered
+```
 
+```{r}
+summary(data_filtered)
+
+mean(data_filtered$LBXCOT > 3)    # proportion with cotinine > 3 ng/mL
+mean(data_filtered$LBXCOT > 10)   # proportion with cotinine > 10 ng/mL
+sum(data_filtered$LBXCOT <= 0)    # must be 0 before log transformation
+```
+
+```{r}
+data_filtered <- data_filtered %>%
+  mutate(log2_cot = log2(LBXCOT))
+par(mfrow = c(1, 2))
+
+hist(data_filtered$LBXCOT,
+     main = "Original cotinine",
+     xlab = "Cotinine (ng/mL)")
+
+hist(data_filtered$log2_cot,
+     main = "Log2-transformed cotinine",
+     xlab = "log2(Cotinine)")
+
+par(mfrow = c(1, 1))
+```
+``{r}
+# Crude en adjusted model
+m0 <- lm(avg_sys_bp ~ log2_cot, data = data_filtered)
+m1 <- lm(avg_sys_bp ~ log2_cot + RIDAGEYR, data = data_filtered)
+
+summary(m0)
+summary(m1)
+confint(m1)          # 95% betrouwbaarheidsinterval
+anova(m0, m1)        # verbetert leeftijd het model?
+```
+
+```{r}
+m2 <- lm(avg_sys_bp ~ log2_cot * RIDAGEYR, data = data_filtered)
+summary(m2)
+anova(m1, m2)
+```
+
+```{r}
+par(mfrow = c(2, 2))
+plot(m1)             # linearity, normality, homoscedasticity, leverage
+par(mfrow = c(1, 1))
+
+vif(m1)              # multicollinearity
+```
+
+```{r}
+library(sandwich)
+library(lmtest)
+
+coeftest(m1, vcov = vcovHC(m1, type = "HC3"))
+```
+
+```{r}
+# Adjusted line: predicted BP at mean age
+pred_df <- data.frame(
+  log2_cot = seq(min(data_filtered$log2_cot),
+                 max(data_filtered$log2_cot), length.out = 100),
+  RIDAGEYR = mean(data_filtered$RIDAGEYR)
+)
+pred_df$fit <- predict(m1, newdata = pred_df)
+
+ggplot(data_filtered, aes(x = log2_cot, y = avg_sys_bp)) +
+  geom_point(alpha = 0.15) +
+  geom_smooth(method = "lm", se = FALSE, aes(colour = "Crude")) +
+  geom_line(data = pred_df, aes(y = fit, colour = "Age-adjusted"), linewidth = 1) +
+  labs(x = "log2(Cotinine)", y = "Average systolic BP (mmHg)", colour = "Model") +
+  theme_minimal()
+```
+
+```{r}
+ggplot(data_filtered, aes(x = log2_cot, y = avg_sys_bp)) +
+  geom_point(alpha = 0.15) +
+  geom_smooth(method = "lm", se = FALSE, aes(colour = "Crude")) +
+  geom_line(data = pred_df, aes(y = fit, colour = "Age-adjusted"), linewidth = 1) +
+  coord_cartesian(ylim = c(110, 135)) +
+  labs(x = "log2(Cotinine)", y = "Average systolic BP (mmHg)", colour = "Model") +
+  theme_minimal()
+```
+```{r}
+cor(data_filtered$log2_cot, data_filtered$RIDAGEYR)
+```
+
+```{r}
+library(ggeffects)
+plot(ggpredict(m1, terms = "log2_cot")) +
+  labs(x = "log2(Cotinine)",
+       y = "Predicted systolic BP (mmHg)",
+       title = "Age-adjusted association between cotinine and systolic BP")
+```
+
+PART 3: Multiple testing
+
+```{r}
+library(tidyverse); library(broom); library(ggrepel); library(knitr)
+```
+
+```{r}
+pop <- data %>%
+  filter(RIDAGEYR >= 16, !is.na(LBXCOT)) %>%
+  mutate(log2_cot = log2(LBXCOT),
+         sex = factor(RIAGENDR, levels = c(1, 2), labels = c("M", "F")))
+
+nrow(pop)        
+```
+
+```{r}
+cand <- c(
+  "LBXWBCSI","LBDLYMNO","LBDMONO","LBDNENO","LBDEONO","LBDBANO","LBXRBCSI","LBXHGB",
+  "LBXHCT","LBXMCVSI","LBXMC","LBXMCHSI","LBXRDW","LBXPLTSI","LBXMPSI",
+  "LBXHSCRP","LBXAGP","LBXFER","LBXTFR",
+  "LBDHDD","LBXTC","LBXTLG","LBDLDLN","LBXGH","LBXGLU","LBXIN",
+  "LBXSATSI","LBXSAL","LBXSAPSI","LBXSASSI","LBXSC3SI","LBXSBU","LBXSCLSI","LBXSCK",
+  "LBXSCR","LBXSGB","LBXSGL","LBXSGTSI","LBXSIR","LBXSLDSI","LBXMAGN","LBXSOSSI",
+  "LBXSPH","LBXSKSI","LBXSNASI","LBXSTB","LBXSCA","LBXSTP","LBXSTR","LBXSUA",
+  "LBXBPB","LBXBCD","LBXTHG","LBXBSE","LBXBMN","LBXIHG","LBXBGM",
+  "LBXVIDMS","LBXVD3MS","LBXVD2MS","LBXVE3MS","LBDRFO","LBDFOT")
+cand <- intersect(cand, names(pop))
+length(cand)     # verwacht: 63
+```
+
+```{r}
+filt <- tibble(feature = cand) %>%
+  mutate(
+    miss  = map_dbl(feature, ~ mean(is.na(pop[[.x]]))),
+    nuniq = map_int(feature, ~ n_distinct(na.omit(pop[[.x]]))),
+    top   = map_dbl(feature, ~ max(prop.table(table(na.omit(pop[[.x]]))))),
+    reason = case_when(
+      miss > 0.30            ~ "too many missing (>30%)",
+      nuniq < 10 | top > 0.5 ~ "almost no variation",
+      TRUE ~ ""))
+table(filt$reason)     # verwacht: 53 leeg, 7 missend, 3 geen variatie
+kept <- filt$feature[filt$reason == ""]
+
+# redundantie: |Spearman r| > 0.95 -> één van het paar houden
+cm <- abs(cor(pop[kept], use = "pairwise.complete.obs", method = "spearman"))
+cm[lower.tri(cm, diag = TRUE)] <- 0
+redundant <- colnames(cm)[apply(cm > 0.95, 2, any)]
+redundant              # verwacht: LBXHCT en LBXBGM
+features <- setdiff(kept, redundant)
+m <- length(features); m    # verwacht: 51  <- rapporteren!
+```
+
+```{r}
+skew <- function(x){ x <- na.omit(x); mean((x - mean(x))^3) / sd(x)^3 }
+
+fit_one <- function(f) {
+  y <- pop[[f]]
+  logged <- skew(y) > 1 && min(y, na.rm = TRUE) > 0
+  if (logged) y <- log2(y)
+  d <- pop %>% mutate(z = as.numeric(scale(y))) %>%
+    drop_na(z, log2_cot, RIDAGEYR, sex)
+  fit <- lm(z ~ log2_cot + RIDAGEYR + sex, data = d)
+  tidy(fit, conf.int = TRUE) %>% filter(term == "log2_cot") %>%
+    transmute(feature = f, n = nobs(fit), log2_transformed = logged,
+              beta = estimate, se = std.error,
+              ci_low = conf.low, ci_high = conf.high, p_raw = p.value)
+}
+res <- map_dfr(features, fit_one)
+nrow(res)        # verwacht: 51
+```
+
+```{r}
+labels <- c(
+  LBXWBCSI = "White blood cell count", LBDLYMNO = "Lymphocyte count",
+  LBDMONO = "Monocyte count", LBDNENO = "Neutrophil count", LBDEONO = "Eosinophil count",
+  LBXRBCSI = "Red blood cell count", LBXHGB = "Hemoglobin", LBXMCVSI = "Mean cell volume",
+  LBXMC = "Mean cell Hb concentration", LBXMCHSI = "Mean cell hemoglobin",
+  LBXRDW = "Red cell distribution width", LBXPLTSI = "Platelet count",
+  LBXMPSI = "Mean platelet volume",
+  LBXHSCRP = "C-reactive protein (hs-CRP)", LBDHDD = "HDL cholesterol",
+  LBXTC = "Total cholesterol", LBXGH = "HbA1c",
+  LBXSATSI = "ALT", LBXSAL = "Albumin", LBXSAPSI = "Alkaline phosphatase", LBXSASSI = "AST",
+  LBXSC3SI = "Bicarbonate", LBXSBU = "Blood urea nitrogen", LBXSCLSI = "Chloride",
+  LBXSCK = "Creatine phosphokinase", LBXSCR = "Creatinine", LBXSGB = "Globulin",
+  LBXSGL = "Serum glucose", LBXSGTSI = "GGT", LBXSIR = "Serum iron",
+  LBXSLDSI = "Lactate dehydrogenase", LBXMAGN = "Magnesium", LBXSOSSI = "Osmolality",
+  LBXSPH = "Phosphorus", LBXSKSI = "Potassium", LBXSNASI = "Sodium",
+  LBXSTB = "Total bilirubin", LBXSCA = "Total calcium", LBXSTP = "Total protein",
+  LBXSTR = "Triglycerides", LBXSUA = "Uric acid",
+  LBXBPB = "Blood lead", LBXBCD = "Blood cadmium", LBXTHG = "Blood mercury (total)",
+  LBXBSE = "Blood selenium", LBXBMN = "Blood manganese",
+  LBXVIDMS = "Vitamin D (25OHD2+D3)", LBXVD3MS = "25OHD3", LBXVE3MS = "epi-25OHD3",
+  LBDRFO = "RBC folate", LBDFOT = "Serum total folate")
+
+res <- res %>%
+  mutate(label = coalesce(unname(labels[feature]), feature),
+         q_BH         = p.adjust(p_raw, method = "BH"),
+         p_bonferroni = p.adjust(p_raw, method = "bonferroni"),
+         sig_BH       = q_BH < 0.05) %>%
+  arrange(p_raw)
+```
+```{r}
+c(raw = sum(res$p_raw < 0.05), BH = sum(res$sig_BH),
+  bonferroni = sum(res$p_bonferroni < 0.05))   # expected: 38, 38, 36
+nrow(res)                                       # expected: 51
+res %>% select(label, n, beta, p_raw, q_BH) %>% head(10)
+```
+```{r}
+res <- res %>% mutate(y = pmin(-log10(p_raw), 80))   # cadmium would flatten the axis
+m <- nrow(res)                                        # 51
+
+volcano <- ggplot(res, aes(beta, y, colour = sig_BH)) +
+  geom_point(size = 2) +
+  geom_hline(yintercept = -log10(max(res$p_raw[res$sig_BH])), linetype = "dashed") +
+  geom_vline(xintercept = 0, linewidth = 0.3) +
+  geom_text_repel(data = slice_min(res, p_raw, n = 10), aes(label = label),
+                  size = 2.8, max.overlaps = Inf, show.legend = FALSE) +
+  scale_colour_manual(values = c("grey60", "#c0392b"),
+                      labels = c("q ≥ 0.05", "q < 0.05 (BH)"), name = NULL) +
+  labs(x = "SD change per doubling of serum cotinine (adjusted for age and sex)",
+       y = expression(-log[10]("raw p")~"(capped at 80)")) +
+  theme_classic(base_size = 11) + theme(legend.position = "bottom")
+
+phist <- ggplot(res, aes(p_raw)) +
+  geom_histogram(breaks = seq(0, 1, 0.05), fill = "#4c78a8", colour = "white") +
+  geom_hline(yintercept = m / 20, linetype = "dashed") +
+  labs(x = "Raw p-value", y = "Number of features") +
+  theme_classic(base_size = 11)
+
+volcano; phist
+ggsave("part3_volcano.png", volcano, width = 6.5, height = 4.8, dpi = 300)
+ggsave("part3_pvalue_hist.png", phist, width = 4, height = 3.5, dpi = 300)
+```
+
+```{r}
+res %>% slice_head(n = 10) %>%
+  transmute(Feature = label, n,
+            `β (SD per doubling)` = round(beta, 3),
+            `95% CI` = sprintf("%.3f to %.3f", ci_low, ci_high),
+            `Raw p` = format.pval(p_raw, digits = 2, eps = 1e-16),
+            `q (BH)` = format.pval(q_BH, digits = 2, eps = 1e-16)) %>%
+  knitr::kable()
+
+write.csv(res, "part3_results.csv", row.names = FALSE)   # full table for GitHub
+```
 
 
 
