@@ -1,0 +1,393 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+```{r}
+library(reticulate)
+py_require(c("pandas", "numpy", "matplotlib", "seaborn",
+             "requests", "statsmodels", "scikit-learn"))
+```
+```{r}
+reticulate::py_config()
+```
+
+
+```{python}
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import requests
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.model_selection import train_test_split
+
+```
+
+```{python}
+import pandas as pd
+
+data = pd.read_csv("NHANES_20212023_merged_filtered.csv")
+data
+```
+Define the features, and the target. Also MAKE the target bc its a calculation based on cotinin levels.
+```{python}
+import pandas as pd
+
+df = pd.read_csv("NHANES_20212023_merged_filtered.csv")
+
+# Create outcome variable
+df["smoker"] = (df["LBXCOT"] >= 10).astype(int)
+
+# Select features + target
+features = [
+    "RIDAGEYR",   # age
+    "RIAGENDR",   # sex
+    "BMXBMI",     # BMI
+    "BPXOSY1",    # systolic blood pressure
+    "BPXODI1",    # diastolic blood pressure
+    "LBXGLU",     # glucose
+    "LBXTC"       # cholesterol
+]
+
+target = "smoker"
+
+# Keep only relevant columns
+df_ml = df[features + [target]]
+
+# Remove rows with missing values
+df_ml = df_ml.dropna()
+```
+
+Split the dataset in training set and testing set. 80/20
+```{python}
+X = df_ml[features]
+y = df_ml[target]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+```
+
+```{python}
+print(df_ml.columns.tolist())
+```
+
+LOGISTIC REGRESSION
+
+```{python}
+from sklearn.preprocessing import StandardScaler
+
+scaler = StandardScaler()
+
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+```
+
+
+IMPLEMENTING MACHINELEARNING
+```{python}
+from sklearn.linear_model import LogisticRegression
+
+lr = LogisticRegression(max_iter=1000)
+
+lr.fit(X_train_scaled, y_train)
+```
+PREDICTION TESTING
+```{python}
+y_pred_lr = lr.predict(X_test_scaled)
+y_prob_lr = lr.predict_proba(X_test_scaled)[:,1]
+```
+
+SCORES FROM TEST
+
+```{python}
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    roc_auc_score
+)
+
+print("Accuracy:",
+      accuracy_score(y_test, y_pred_lr))
+
+print("AUC:",
+      roc_auc_score(y_test, y_prob_lr))
+
+print(classification_report(y_test, y_pred_lr))
+
+```
+
+```{python}
+
+```
+
+
+Logistic regression achieved an accuracy of 80.1%, however this performance was misleading due to class imbalance. The model classified all participants as non-smokers, resulting in a recall of 0 for the smoker class. The ROC-AUC was 0.61, indicating only limited discriminatory ability. This suggests that the selected demographic and clinical variables contain insufficient information to reliably predict smoking status using a standard logistic regression model.
+in het Roels: model is lui geworden en heeft alles als non-smoker gekozen. We moeten opnieuw proberen met de groepen gebalanceerd, op deze manier word het model verplicht om te zoeken voor mogelijkse correlaties. Als dit niet werkt proberen we andere features die mogelijks meer te maken kunnen hebben met roken.
+
+```{python}
+lr = LogisticRegression(
+    max_iter=1000,
+    class_weight="balanced"
+)
+
+lr.fit(X_train_scaled, y_train)
+```
+
+```{python}
+y_pred_lr = lr.predict(X_test_scaled)
+y_prob_lr = lr.predict_proba(X_test_scaled)[:,1]
+
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    roc_auc_score
+)
+
+print("Accuracy:",
+      accuracy_score(y_test, y_pred_lr))
+
+print("AUC:",
+      roc_auc_score(y_test, y_prob_lr))
+
+print(classification_report(y_test, y_pred_lr))
+```
+
+
+Logistic regression with balanced class weights achieved an accuracy of 56.3% and an ROC-AUC of 0.61. While overall accuracy decreased compared to the unweighted model, recall for smokers increased from 0% to 60%, indicating improved identification of the minority class. However, precision for smokers remained low (25%), suggesting a substantial number of false positive classifications. Overall, the selected demographic and clinical variables showed limited predictive power for smoking status.
+
+
+PROBEREN MET ANDERE FEATURES
+
+```{python}
+df["mean_sysBP"] = df[
+    ["BPXOSY1", "BPXOSY2", "BPXOSY3"]
+].mean(axis=1)
+features2 = [
+    "RIDAGEYR",   # age
+    "mean_sysBP", # systolic blood pressure
+    "LBXTC",      # cholesterol
+    "LBXHSCRP",   # CRP
+    "LBXWBCSI",   # white blood cell
+    "INDFMPIR",   # +income
+    "ALQ130"      #alcohol inname
+]
+# Keep only relevant columns
+df_ml2 = df[features2 + [target]]
+
+# Remove rows with missing values
+df_ml2 = df_ml2.dropna()
+```
+
+```{python}
+X = df_ml2[features2]
+y = df_ml2[target]
+
+X_train2, X_test2, y_train2, y_test2 = train_test_split(
+    X, y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+```
+
+```{python}
+print(df_ml2.columns.tolist())
+```
+```{python}
+scaler = StandardScaler()
+
+X_train_scaled2 = scaler.fit_transform(X_train2)
+X_test_scaled2 = scaler.transform(X_test2)
+```
+
+PREDICTION TESTING
+```{python}
+y_pred_lr2 = lr.predict(X_test_scaled2)
+y_prob_lr2 = lr.predict_proba(X_test_scaled2)[:,1]
+```
+SCORES FROM TEST
+
+```{python}
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    roc_auc_score
+)
+
+print("Accuracy:",
+      accuracy_score(y_test2, y_pred_lr2))
+
+print("AUC:",
+      roc_auc_score(y_test2, y_prob_lr2))
+
+print(classification_report(y_test2, y_pred_lr2))
+```
+################################################################################################################################
+RANDOM FOREST
+
+```{python}
+from sklearn.ensemble import RandomForestClassifier
+
+rf_model = RandomForestClassifier(
+    n_estimators=500,
+    random_state=42,
+    class_weight="balanced"
+)
+
+rf_model.fit(X_train, y_train)
+```
+```{python}
+y_pred_rf = rf_model.predict(X_test)
+y_prob_rf = rf_model.predict_proba(X_test)[:, 1]
+```
+```{python}
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    roc_auc_score
+)
+
+print("Accuracy:", accuracy_score(y_test, y_pred_rf))
+print("AUC:", roc_auc_score(y_test, y_prob_rf))
+
+print(classification_report(y_test, y_pred_rf))
+```
+```{python}
+from sklearn.metrics import ConfusionMatrixDisplay
+import matplotlib.pyplot as plt
+
+ConfusionMatrixDisplay.from_predictions(
+    y_test,
+    y_pred_rf,
+    display_labels=["Non-smoker", "Smoker"],
+    cmap="Blues"
+)
+
+plt.title("Random Forest Confusion Matrix")
+plt.show()
+```
+
+
+A Logistic Regression and a Random Forest classifier were evaluated for the prediction of smoking status. The Logistic Regression model achieved an ROC-AUC of 0.61 and an accuracy of 56.3%, indicating limited discriminative ability. Although the model identified 60% of smokers, its precision for this class was low (25%), resulting in a high number of false positive predictions.
+
+The Random Forest model substantially improved predictive performance, achieving an ROC-AUC of 0.75 and an accuracy of 77.1%. Precision for smokers increased from 25% to 42%, while the F1-score increased from 0.35 to 0.41. These findings suggest that smoking status is influenced by complex, non-linear relationships among demographic and clinical variables that are better captured by the Random Forest algorithm.
+
+Overall, the Random Forest model demonstrated superior predictive performance and was therefore selected as the preferred model for subsequent interpretation of feature importance.
+
+----------------------------------------------------------------------------------------------------------------------------
+RANDOM FOREST DIFFERENT FEATURES
+
+defining features
+the kind of features used can influence how many subjects are left, in this case there are less subjects.
+```{python}
+features_rf2 = [
+    "RIDAGEYR",   # age
+    "mean_sysBP", # systolic blood pressure
+    "LBXTC",      # cholesterol
+    "LBXHSCRP",   # CRP
+    "INDFMPIR",   # +income
+    "ALQ130"      # alcohol inname
+]
+
+target_rf2 = "smoker"
+
+df_rf2 = df[features_rf2 + [target_rf2]].dropna()
+```
+
+
+Split the data 80/20
+
+```{python}
+from sklearn.model_selection import train_test_split
+
+X_rf2 = df_rf2[features_rf2]
+y_rf2 = df_rf2[target_rf2]
+
+X_train_rf2, X_test_rf2, y_train_rf2, y_test_rf2 = train_test_split(
+    X_rf2,
+    y_rf2,
+    test_size=0.2,
+    random_state=42,
+    stratify=y_rf2
+)
+```
+
+train the data
+
+```{python}
+from sklearn.ensemble import RandomForestClassifier
+
+rf_model2 = RandomForestClassifier(
+    n_estimators=500,
+    random_state=42,
+    class_weight="balanced"
+)
+
+rf_model2.fit(X_train_rf2, y_train_rf2)
+
+```
+test the data with the test-data (pretty self-explanatory)
+```{python}
+y_pred_rf2 = rf_model2.predict(X_test_rf2)
+y_prob_rf2 = rf_model2.predict_proba(X_test_rf2)[:, 1]
+```
+
+print out the outcomes
+
+```{python}
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    roc_auc_score
+)
+
+print("Accuracy:", accuracy_score(y_test_rf2, y_pred_rf2))
+print("AUC:", roc_auc_score(y_test_rf2, y_prob_rf2))
+print(classification_report(y_test_rf2, y_pred_rf2))
+```
+
+generate the confusion matrix to get an idea of accuracy etc.
+
+```{python}
+from sklearn.metrics import ConfusionMatrixDisplay
+import matplotlib.pyplot as plt
+
+ConfusionMatrixDisplay.from_predictions(
+    y_test_rf2,
+    y_pred_rf2,
+    display_labels=["Non-smoker", "Smoker"],
+    cmap="Blues"
+)
+
+plt.title("Random Forest 2 Confusion Matrix")
+plt.show()
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
