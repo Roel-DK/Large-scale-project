@@ -156,6 +156,11 @@ data_filtered %>%
 ```
 
 PART 2: Testing research question
+
+**Research question.** Is serum cotinine (a marker of nicotine exposure) associated with systolic blood pressure after adjusting for age?
+H1: after adjusting for age, log2-cotinine is associated with systolic blood pressure.
+H0: after adjusting for age, log2-cotinine is not associated with systolic blood pressure.
+
 ```{r}
 library(dplyr)
 library(tidyr)
@@ -164,6 +169,8 @@ library(tidyverse)
 library(car)
 ```
 
+**What** We average the three oscillometric systolic readings per participant, keep participants aged 16 years or older, and keep complete cases for blood pressure, age and cotinine.
+**Why** One average is a more stable estimate of blood pressure than a single reading. Blood pressure and cotinine are only measured in adults/adolescents who took part in the examination, so participants without these measurements cannot contribute to the model. We consider this acceptable because the missing values arise mainly from participants not being examined, rather than from the blood pressure or cotinine level itself. We therefore assume that the remaining sample is not systematically different with respect to these measurements, although we cannot verify this with the available data.
 ```{r}
 data_filtered <- data %>% 
   drop_na(BPXOSY3) %>%
@@ -175,6 +182,8 @@ data_filtered <- data %>%
 data_filtered
 ```
 
+**What** We look at the distribution of cotinine and the share of participants above 3 and 10 ng/mL.
+**Why** The model only has power for the effect of exposure if enough participants are actually exposed. Cotinine is strongly right-skewed with many values at the detection limit, which determines how we have to transform it (next step).
 ```{r}
 summary(data_filtered)
 
@@ -183,6 +192,8 @@ mean(data_filtered$LBXCOT > 10)   # proportion with cotinine > 10 ng/mL
 sum(data_filtered$LBXCOT <= 0)    # must be 0 before log transformation
 ```
 
+**What** We create `log2_cot = log2(LBXCOT)`.
+**Why** Cotinine spans several orders of magnitude, so a linear model on the raw scale would be dominated by a few heavy smokers. After the log2 transformation the effect has a direct interpretation: the change in blood pressure for each doubling of cotinine. The transformed distribution has two peaks (non-smokers and smokers).
 ```{r}
 data_filtered <- data_filtered %>%
   mutate(log2_cot = log2(LBXCOT))
@@ -198,8 +209,11 @@ hist(data_filtered$log2_cot,
 
 par(mfrow = c(1, 1))
 ```
-``{r}
-# Crude en adjusted model
+
+**What** We fit a multiple linear regression without covariates (crude) and one with age (adjusted), and compare them with an F-test.
+**Why** Blood pressure is a continuous outcome, so linear regression is appropriate. Age is a confounder: it raises blood pressure, and it is related to cotinine (younger adults have higher cotinine in this sample, r = -0.14). Comparing crude and adjusted estimates shows how much age changes the association.
+```{r}
+# Crude (m0) en adjusted (m1) model
 m0 <- lm(avg_sys_bp ~ log2_cot, data = data_filtered)
 m1 <- lm(avg_sys_bp ~ log2_cot + RIDAGEYR, data = data_filtered)
 
@@ -209,12 +223,16 @@ confint(m1)          # 95% betrouwbaarheidsinterval
 anova(m0, m1)        # verbetert leeftijd het model?
 ```
 
+**What** We add a `log2_cot * RIDAGEYR` term.
+**Why** To check whether the association is the same at all ages. If the interaction is not significant, a single common effect of cotinine is a reasonable summary.
 ```{r}
 m2 <- lm(avg_sys_bp ~ log2_cot * RIDAGEYR, data = data_filtered)
 summary(m2)
 anova(m1, m2)
 ```
 
+**What** We compute the variance inflation factor and inspect the diagnostic plots (residuals vs fitted, Q-Q plot, leverage).
+**Why** Linear regression assumes linearity, roughly normal and constant-variance residuals, and no strongly collinear predictors or influential points. A VIF close to 1 means cotinine and age do not distort each other's estimates.
 ```{r}
 par(mfrow = c(2, 2))
 plot(m1)             # linearity, normality, homoscedasticity, leverage
@@ -223,13 +241,17 @@ par(mfrow = c(1, 1))
 vif(m1)              # multicollinearity
 ```
 
+**What** We recompute the standard errors with the heteroscedasticity-robust HC3 estimator.
+**Why** The residual plot shows mild heteroscedasticity. If the conclusion is the same with robust standard errors, it does not depend on the constant-variance assumption.
 ```{r}
 library(sandwich)
 library(lmtest)
 
 coeftest(m1, vcov = vcovHC(m1, type = "HC3"))
 ```
-
+AANPASSEN !!!
+**What** The blue line shows the crude relation. The red line is an added-variable plot: both blood pressure and cotinine are first corrected for age, and the remaining parts are plotted against each other.
+**Why** The crude plot is flat, while the age-corrected plot shows a positive slope. This makes visible that age hides the association (negative confounding).
 ```{r}
 # Adjusted line: predicted BP at mean age
 pred_df <- data.frame(
@@ -268,6 +290,7 @@ plot(ggpredict(m1, terms = "log2_cot")) +
        title = "Age-adjusted association between cotinine and systolic BP")
 ```
 
+**Interpretation (Part 2)** The crude association was null (beta = 0.03 mmHg per doubling, p = 0.479). After adjusting for age it was positive (beta = 0.22 mmHg, 95% CI 0.14 to 0.29, p < 0.001), because age acted as a negative confounder. The effect is small (about 3.7 mmHg over the whole observed range of roughly 17 doublings). The design is cross-sectional, so this is an association and not a causal effect.
 PART 3: Multiple testing
 
 ```{r}
