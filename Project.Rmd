@@ -250,8 +250,8 @@ library(lmtest)
 coeftest(m1, vcov = vcovHC(m1, type = "HC3"))
 ```
 AANPASSEN !!!
-**What** The blue line shows the crude relation. The red line is an added-variable plot: both blood pressure and cotinine are first corrected for age, and the remaining parts are plotted against each other.
-**Why** The crude plot is flat, while the age-corrected plot shows a positive slope. This makes visible that age hides the association (negative confounding).
+**What** We visualize the association between log2-cotinine and systolic blood pressure using both the crude regression line and the age-adjusted prediction from the multivariable model.
+**Why** This allows a direct comparison between the unadjusted and adjusted association. Differences between the two lines indicate the extent to which age influences the observed relationship between cotinine and blood pressure.
 ```{r}
 # Adjusted line: predicted BP at mean age
 pred_df <- data.frame(
@@ -268,7 +268,9 @@ ggplot(data_filtered, aes(x = log2_cot, y = avg_sys_bp)) +
   labs(x = "log2(Cotinine)", y = "Average systolic BP (mmHg)", colour = "Model") +
   theme_minimal()
 ```
+**What** We display the same crude and age-adjusted regression lines using a restricted y-axis range.
 
+**Why** The estimated effects are small relative to the overall variation in blood pressure. Zooming in makes the differences between the regression lines easier to evaluate visually.
 ```{r}
 ggplot(data_filtered, aes(x = log2_cot, y = avg_sys_bp)) +
   geom_point(alpha = 0.15) +
@@ -278,10 +280,13 @@ ggplot(data_filtered, aes(x = log2_cot, y = avg_sys_bp)) +
   labs(x = "log2(Cotinine)", y = "Average systolic BP (mmHg)", colour = "Model") +
   theme_minimal()
 ```
+**What** We calculate the correlation between age and log2-transformed cotinine.
+**Why** A confounder should be associated with both the outcome and the exposure. This correlation helps assess whether age is related to cotinine levels and therefore may confound the association with blood pressure.
 ```{r}
 cor(data_filtered$log2_cot, data_filtered$RIDAGEYR)
 ```
-
+**What** We plot the age-adjusted predicted systolic blood pressure across the observed range of log2-cotinine.
+**Why** This figure visualizes the estimated association from the multivariable regression model while holding age constant, making the effect of cotinine easier to interpret.
 ```{r}
 library(ggeffects)
 plot(ggpredict(m1, terms = "log2_cot")) +
