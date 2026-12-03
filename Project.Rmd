@@ -291,12 +291,19 @@ plot(ggpredict(m1, terms = "log2_cot")) +
 ```
 
 **Interpretation (Part 2)** The crude association was null (beta = 0.03 mmHg per doubling, p = 0.479). After adjusting for age it was positive (beta = 0.22 mmHg, 95% CI 0.14 to 0.29, p < 0.001), because age acted as a negative confounder. The effect is small (about 3.7 mmHg over the whole observed range of roughly 17 doublings). The design is cross-sectional, so this is an association and not a causal effect.
+
 PART 3: Multiple testing
+
+**Research question:** Which blood-based laboratory features are associated with serum cotinine?
+**Contrast of interest:** The effect of one doubling of serum cotinine (log2 scale), adjusted for age and sex.
+**Model per feature:** `z(feature) ~ log2_cot + age + sex`, one linear model per feature.
 
 ```{r}
 library(tidyverse); library(broom); library(ggrepel); library(knitr)
 ```
 
+**What** We start from the full dataset (not from `data_filtered`) and keep participants aged 16 or older with a cotinine measurement.
+**Why** The Part 2 dataset only contains three columns and excludes participants without a blood-pressure measurement. Here we need all laboratory columns and sex, and blood pressure is not needed. Each feature handles its own missing values, so we do not drop participants for missing outcomes at this stage.
 ```{r}
 pop <- data %>%
   filter(RIDAGEYR >= 16, !is.na(LBXCOT)) %>%
@@ -306,6 +313,8 @@ pop <- data %>%
 nrow(pop)        
 ```
 
+**What** We list all blood measurements in the dataset in conventional units: blood count, inflammation, lipids and HbA1c, the biochemistry panel, metals, vitamin D and folate.
+**Why** Fixing the list in advance, without looking at cotinine, prevents selecting features because they look significant (p-hacking). We exclude cotinine itself and its metabolite (trivially correlated with the exposure), duplicate measurements in other units, comment codes and survey weights, and non-blood measurements (urine, body size).
 ```{r}
 cand <- c(
   "LBXWBCSI","LBDLYMNO","LBDMONO","LBDNENO","LBDEONO","LBDBANO","LBXRBCSI","LBXHGB",
@@ -321,6 +330,8 @@ cand <- intersect(cand, names(pop))
 length(cand)     # verwacht: 63
 ```
 
+**What** We remove features with more than 30% missing values, features with almost no variation (fewer than 10 distinct values or more than half of the values identical, mostly values at the detection limit), and one feature of each pair with a Spearman correlation above 0.95.
+**Why** Features that are mostly missing or constant have no power and only increase the number of tests. The criteria use only the features themselves and never cotinine, so they do not bias the p-values. The number of features that remain (m) is the number of tests that the correction must account for.
 ```{r}
 filt <- tibble(feature = cand) %>%
   mutate(
@@ -343,6 +354,8 @@ features <- setdiff(kept, redundant)
 m <- length(features); m    # verwacht: 51  <- rapporteren!
 ```
 
+**What** For every feature we log2-transform it if it is right-skewed (skewness above 1), standardise it to mean 0 and SD 1, and fit `z ~ log2_cot + age + sex`. We store the coefficient of cotinine, its confidence interval and p-value.
+**Why** The transformation makes residuals closer to normal, and standardisation puts all features on the same scale, so the coefficient is "SD change per doubling of cotinine" and can be compared across features. Age and sex are added because many laboratory values differ strongly between men and women and with age, and both relate to cotinine.
 ```{r}
 skew <- function(x){ x <- na.omit(x); mean((x - mean(x))^3) / sd(x)^3 }
 
@@ -362,6 +375,8 @@ res <- map_dfr(features, fit_one)
 nrow(res)        # verwacht: 51
 ```
 
+**What** We adjust the 51 p-values with the Benjamini-Hochberg procedure (false discovery rate, FDR) and, for comparison, with Bonferroni. A feature is called significant if q < 0.05.
+**Why** With 51 tests at the 5% level, we expect about 2.5 false positives by chance alone. Bonferroni controls the probability of any false positive and is strict. BH controls the expected share of false positives among the features we call significant, which is more suitable for an exploratory screen. The `labels` vector only gives readable names for the tables and figures.
 ```{r}
 labels <- c(
   LBXWBCSI = "White blood cell count", LBDLYMNO = "Lymphocyte count",
@@ -398,6 +413,9 @@ c(raw = sum(res$p_raw < 0.05), BH = sum(res$sig_BH),
 nrow(res)                                       # expected: 51
 res %>% select(label, n, beta, p_raw, q_BH) %>% head(10)
 ```
+
+**What** A volcano plot (effect size against -log10 p, coloured by BH significance) and a histogram of the raw p-values.
+**Why** The volcano plot shows size, direction and significance of all 51 tests at once, so we can see that significance is not the same as a large effect. The p-value histogram checks for real signal: under the null hypothesis it would be flat, and a peak near 0 means true associations. The y-axis is capped at 80 because the cadmium p-value is so small that it would flatten the rest of the plot.
 ```{r}
 res <- res %>% mutate(y = pmin(-log10(p_raw), 80))   # cadmium would flatten the axis
 m <- nrow(res)                                        # 51
@@ -425,6 +443,8 @@ ggsave("part3_volcano.png", volcano, width = 6.5, height = 4.8, dpi = 300)
 ggsave("part3_pvalue_hist.png", phist, width = 4, height = 3.5, dpi = 300)
 ```
 
+**What** A table of the 10 most significant features (ranked by raw p-value) with effect size, 95% confidence interval, raw p-value and BH-adjusted q-value. The full table is saved as a CSV for the repository.
+**Why** The report has a page limit, so the table shows the top 10 of the 38 significant features. Reporting confidence intervals next to p-values shows how large and how precise each effect is.
 ```{r}
 res %>% slice_head(n = 10) %>%
   transmute(Feature = label, n,
@@ -437,6 +457,6 @@ res %>% slice_head(n = 10) %>%
 write.csv(res, "part3_results.csv", row.names = FALSE)   # full table for GitHub
 ```
 
-
+**Interpretation (Part 3)** After BH correction, 38 of 51 blood features were associated with cotinine (36 after Bonferroni). The strongest associations were with blood cadmium and lead (higher with higher cotinine, as expected from tobacco smoke), and lower serum folate and vitamin D. With n of about 5,900 almost every non-zero effect becomes significant, so the effect sizes matter more than the p-values. The design is cross-sectional, and smokers also differ in diet, alcohol use and socioeconomic status, so these are associations and not causal effects.
 
 
