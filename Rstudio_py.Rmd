@@ -54,11 +54,11 @@ target = "smoker"
 # Keep only relevant columns
 df_ml = df[features + [target]]
 
-# Remove rows with missing values
+# Remove rows with NAs
 df_ml = df_ml.dropna()
 ```
 
-Split the dataset in training set and testing set. 80/20
+## Split the dataset in training set and testing set. 80/20
 ```{python}
 X = df_ml[features]
 y = df_ml[target]
@@ -75,7 +75,9 @@ X_train, X_test, y_train, y_test = train_test_split(
 print(df_ml.columns.tolist())
 ```
 
-LOGISTIC REGRESSION
+## LOGISTIC REGRESSION
+
+## First we are testing a logistic regression model on the dataset.
 
 ```{python}
 from sklearn.preprocessing import StandardScaler
@@ -121,9 +123,6 @@ print(classification_report(y_test, y_pred_lr))
 
 ```
 
-```{python}
-
-```
 
 
 Logistic regression achieved an accuracy of 80.1%, however this performance was misleading due to class imbalance. The model classified all participants as non-smokers, resulting in a recall of 0 for the smoker class. The ROC-AUC was 0.61, indicating only limited discriminatory ability. This suggests that the selected demographic and clinical variables contain insufficient information to reliably predict smoking status using a standard logistic regression model.
@@ -132,7 +131,7 @@ in het Roels: model is lui geworden en heeft alles als non-smoker gekozen. We mo
 ```{python}
 lr = LogisticRegression(
     max_iter=1000,
-    class_weight="balanced"
+    class_weight="balanced" # balanceer de data
 )
 
 lr.fit(X_train_scaled, y_train)
@@ -196,9 +195,7 @@ X_train2, X_test2, y_train2, y_test2 = train_test_split(
 )
 ```
 
-```{python}
-print(df_ml2.columns.tolist())
-```
+
 ```{python}
 scaler = StandardScaler()
 
@@ -229,8 +226,15 @@ print("AUC:",
 
 print(classification_report(y_test2, y_pred_lr2))
 ```
+accuracy 0.55
+AUC 0.54
+Accuracy is almost the same but the AUC is worse, so by definition the model with these alternative features are worse.
+
+
 ################################################################################################################################
 RANDOM FOREST
+
+## We balanceren nu altijd, want dit probleem zal zich anders herhalen.
 
 ```{python}
 from sklearn.ensemble import RandomForestClassifier
@@ -259,6 +263,10 @@ print("AUC:", roc_auc_score(y_test, y_prob_rf))
 
 print(classification_report(y_test, y_pred_rf))
 ```
+
+Accuracy 0.75
+AUC 0.62
+
 ```{python}
 from sklearn.metrics import ConfusionMatrixDisplay
 import matplotlib.pyplot as plt
@@ -353,7 +361,11 @@ print("AUC:", roc_auc_score(y_test_rf2, y_prob_rf2))
 print(classification_report(y_test_rf2, y_pred_rf2))
 ```
 
-generate the confusion matrix to get an idea of accuracy etc.
+Accuracy 0.76
+AUC 0.74
+this model appears to be more accurate
+
+## generate the confusion matrix to get an idea of accuracy etc.
 
 ```{python}
 from sklearn.metrics import ConfusionMatrixDisplay
