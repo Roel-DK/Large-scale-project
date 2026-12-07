@@ -186,6 +186,56 @@ library(tidyverse)
 library(car)
 ```
 
+**What** We count the number of missing values (NA) for each variable in the dataset and show them in a horizontal bar chart, sorted from most to fewest missing values.
+
+**Why** Before analysing the data, we need to know which variables contain many missing values and whether this could affect our analysis. The chart gives a quick overview of where the missingness is concentrated, so we can decide which variables are usable and which need to be excluded or handled differently.
+```{r}
+na_df <- data.frame(
+  Variabele = names(dataset),
+  Aantal_NA = colSums(is.na(dataset))
+) %>%
+  arrange(desc(Aantal_NA))
+
+ggplot(na_df, aes(x = reorder(Variabele, Aantal_NA), y = Aantal_NA)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(
+    title = "Aantal missende waarden per variabele",
+    x = "Variabele",
+    y = "Aantal NA"
+  ) +
+  theme_minimal() +
+  theme(
+axis.text.y = element_text(size = 3)
+)
+```
+
+**What** We count the number of missing values (NA) for each variable in the dataset and show them in a horizontal bar chart, sorted from the most to the fewest missing values. Only variables with fewer than 5,000 missing values are included, so the chart stays readable.
+
+**Why** Before analysing the data, we need to know which variables contain many missing values, as this affects which variables are usable. Variables with a very high number of missing values (5,000 or more) are left out of the chart because they are unlikely to be suitable for the analysis. The chart gives a quick overview of where the missingness is concentrated among the remaining variables, so we can decide which ones to keep.
+```{r}
+na_df <- data.frame(
+  Variabele = names(dataset),
+  Aantal_NA = colSums(is.na(dataset))
+) %>%
+  filter(Aantal_NA < 5000) %>%
+  arrange(desc(Aantal_NA))
+
+ggplot(na_df, aes(x = reorder(Variabele, Aantal_NA), y = Aantal_NA)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(
+    title = "Aantal missende waarden per variabele (< 5000)",
+    x = "Variabele",
+    y = "Aantal NA"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_text(size = 2)
+  )
+```
+
+
 **What** We average the three oscillometric systolic readings per participant, keep participants aged 16 years or older, and keep complete cases for blood pressure, age and cotinine.
 **Why** One average is a more stable estimate of blood pressure than a single reading. Blood pressure and cotinine are only measured in adults/adolescents who took part in the examination, so participants without these measurements cannot contribute to the model. We consider this acceptable because the missing values arise mainly from participants not being examined, rather than from the blood pressure or cotinine level itself. We therefore assume that the remaining sample is not systematically different with respect to these measurements, although we cannot verify this with the available data.
 ```{r}
