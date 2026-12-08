@@ -10,8 +10,8 @@ library(dplyr)
 library(ggplot2)
 ```
 
-What We load the NHANES 2021-2023 data into R. dataset is our actual data, read from NHANES_20212023_merged_filtered.csv (the merged and filtered NHANES 2021-2023 file). names is read from data_filtered.csv and contains the code allocations, i.e. which variable code stands for which variable. We print the head of both with head() to get an idea of their structure.
-Why To check that both NHANES files were loaded correctly (right file, columns and values as expected) and to get a first impression of the variables, such as cotinine, systolic blood pressure and age, before any filtering or modelling.
+**What** We load the NHANES 2021-2023 data into R. dataset is our actual data, read from NHANES_20212023_merged_filtered.csv. names is read from data_filtered.csv and contains the code allocations.We print the head of both with head() to get an idea of their structure.
+**Why** To check that both NHANES files were loaded correctly and to get a first impression of the variables before any filtering or modelling.
 
 ```{r}
 dataset <- read_csv("NHANES_20212023_merged_filtered.csv")
@@ -21,8 +21,8 @@ head(names)
 
 ```
 
-## We bekijken kort even een paar features die interessant leken
-
+**What** We select a few interesting features from dataset: serum cotinine (LBXCOT), hydroxycotinine (LBXHCOT), their detection-limit comment codes (LBDCOTLC, LBDHCOLC) and white blood cell count (LBXWBCSI).
+**Why** To get a quick first impression of these variables before deciding which ones to use.
 ```{r}
 #"LBXCOT", "LBDCOTLC", "LBXHCOT","LBDHCOLC"]
 # 
@@ -30,8 +30,8 @@ dataset %>%
   select("LBXCOT", "LBDCOTLC", "LBXHCOT","LBDHCOLC", "LBXWBCSI")
 ```
 
-## Een histograp opgesteld om een idee te krijgen van de leeftijd-verdeling, moest dit te extreem zijn zouden we kunnen 
-## kijken om te werken met procenten ipv absolute cijfers, maar het lijkt niet te extreem te zijn. De NA's zijn ook gefiltered
+**What** We plot a histogram of age (RIDAGEYR) after dropping the missing values (NA's) for age. The distribution does not look too extreme; if it were, we could switch to percentages instead of absolute counts.
+**Why** To get an idea of the age distribution of the participants, and to decide whether absolute counts are fine or percentages would be more appropriate
 
 ```{r}
 dataset %>% 
@@ -40,8 +40,8 @@ dataset %>%
   geom_histogram()
 ```
 
-## Om al een idee te krijgen van de verdeling in cotinine tussen leeftijden hebben we deze waardes per leeftijdgroep geplot in een barplot. Met de cotinine een gewogen gemiddelde van alle mensen in de leeftijdsgroep.
-## Hier zijn de na's ook uit gehaald.
+**What** We plot the mean cotinine (LBXCOT) per age group (RIDAGEYR) in a bar plot. Rows with NA's for cotinine or age are dropped first.
+**Why** To get a first idea of how cotinine differs between age groups before modelling.
 
 ```{r}
 dataset %>%
@@ -57,8 +57,8 @@ dataset %>%
   
 ```
 
-## Voor nog een extra uitbreiding dachten we deze zelfde vergelijking te plotten met gecombineerde leeftijdsgroepen, per 10 jaar. We zien hier wel een duidelijke drop-off ondanks dat het aantal personen niet zo hard afvalt.
-## De NA's zijn hier ook apart geplot om een idee te krijgen van de verdeling hieronder.
+**What** We plot the same comparison with combined age groups of 10 years: mean cotinine (LBXCOT) per age group, after dropping NA's for cotinine and age. There is a clear drop-off with age, even though the number of people does not fall as sharply. The NA's are plotted separately to get an idea of their distribution.
+**Why** To see the age trend in cotinine more clearly than with individual ages, and to check that the drop-off is not simply caused by fewer people in the older groups.
 
 ```{r}
 dataset %>%
@@ -81,7 +81,8 @@ dataset %>%
   theme_minimal()
 ```
 
-## Vanaf hier maken we de beslissing om te filteren van de leeftijd 18 jaar. Dit is omdat wij zeker willen zijn dat de cotinine niveaus afkomstig zijn van vrijwillig roken en niet een huishoudlijke bloodstelling. Uiteraard zorgt deze cut-off niet voor een perfecte eliminatie van deze variabele maar dat is toch niet volledig mogelijk.
+**What** From here on we filter on age and keep only adults. We make this decision because we want to be sure that the cotinine levels come from voluntary smoking and not from household (passive) exposure. This cut-off does not eliminate passive exposure perfectly, but that is not completely possible anyway. After the filter we drop the NA's for cotinine and age, and plot the mean cotinine (LBXCOT) per age in a bar plot.
+**Why** To limit the influence of involuntary smoke exposure on the cotinine levels, and to see how the age pattern looks in the adult population.
 
 ```{r}
 Dataset_oud = dataset %>%
@@ -100,8 +101,8 @@ Dataset_oud
 ```
 
 
-## Hier testen we voor de eerste keer het concept om een cut-off waarde te creëren voor cotinine om "roken" als binaire variabele te introduceren. We gebruike hiervoor 10 ng/ml. Dit is een cijfer die volgens bepaalde bronnen de passieve vs actieve rokers kan onderschijden. 
-## Dit is nog steeds data exploratie dus het is gewoon om een idee te krijgen of we de data correct kunnen manipuleren om er informatie uit te halen.
+**What** We test, for the first time, the concept of creating a cut-off value for cotinine to introduce "smoking" as a binary variable. We use 10 ng/ml, which according to some sources distinguishes passive from active smokers (smoker if LBXCOT >= 10, otherwise non-smoker). We then plot the proportion of smokers and non-smokers per 10-year age group as a filled bar plot, so every bar reaches the full length and shows percentages.
+**Why** This is still data exploration: we want to get an idea of whether we can manipulate the data correctly and extract information from it, before using this variable in the analysis.
 
 ```{r}
 dataset <- dataset %>%
@@ -140,10 +141,8 @@ Witte bloedcellen: LBXWBCSI
 Lymfocyten: LBXLYPCT
 CRP: LBXHSCRP
 
-## We hebben een lijst gemaakt met de features die voor ons het interessants leken te zijn. Deze zijn manueel gekozen op basis van biologische kennis. We selecteerden variabelen waarvan we nieuwsgierig waren of ze een effect zouden tonen. Voor deze variabelen keken we telkens of de waarden sterk uiteen lopen, en of er cut-offs moeten plaatsvinden. Voor de CRP was dit bijvoorbeeld het geval. We waren geïnteresseerd in verhoogde base-line niveaus van CRP, dus om ons model niet te verwarren met patienten met acute infecties (en dus tijdelijk heel hoog staan) hebben we besloten om een cut-off te maken die infectieuse mensen uit onze data haalt.
-## Voor deze features is het nog niet zeker of we ze effectief gaan gebruiken, maar degene die we het meest in geïnteresseerd zijn hebben we dus al verzameld hier.
-
-
+**What** We made a list of the features that seemed most interesting to us. They were chosen manually, based on biological knowledge: variables we were curious about to see whether they would show an effect. For each variable we checked whether the values diverge strongly and whether a cut-off is needed. For CRP (LBXHSCRP) this was the case: we are interested in elevated baseline levels, so to avoid confusing the model with people who have an acute infection (and therefore temporarily very high CRP), we set a cut-off (LBXHSCRP < 20) that removes them from the data. Blood pressure is measured three times per person, so we compute the average systolic blood pressure (avg_sys) from the three measurements. We keep adults (18+), select the features (avg_sys, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) and drop all rows with NA's.
+**Why** To collect the features we are most interested in. It is not yet certain that we will actually use all of them, but this gives us one filtered dataset to explore and model from.
 
 ```{r}
 data_filtered <- dataset %>% 
@@ -157,7 +156,8 @@ head(data_filtered)
 ```
 
 
-## Hoort bij het vorige, deze code is gemanipuleerd en gebruikt geweest om een idee te krijgen van de verdeling van CRP-waardes. Waar uiteindelijk een threshold is ingesteld.
+**What** This belongs to the previous chunk. This code was manipulated and used along the way to get an idea of the distribution of the CRP values (LBXHSCRP), shown as a jitter plot, where a threshold was eventually set (LBXHSCRP < 20).
+**Why** To see how the CRP values are spread and where the extreme values (likely acute infections) lie, so that we can choose a justified cut-off.
 
 ```{r}
 data_filtered %>%
@@ -166,7 +166,7 @@ data_filtered %>%
   geom_jitter() +
   theme_classic()
 ```
-## Veel van de na's bij bloedwaarden zijn bij dezelfde mensen, dit is omdat ze allemaal uit dezelfde bloedafname komen. De mensen krijgen de keus om het onderzoek volledig mee te doen of om het te houden bij het formulier. Daarom is het grootste verschil in NA's tussen de leeftijd (altijd gegeven) en de bloedwaarden zoals CRP. Bloeddruk ligt hier tussen omdat deze wel een "onderzoek" is maar geen bloedafname vraagt.
+## Many of the NA's in the blood values belong to the same people, because they all come from the same blood draw. Participants can choose to take part in the full study or to stay with the questionnaire only. That is why the biggest difference in NA's is between age (always given) and the blood values such as CRP. Blood pressure lies in between: it is part of the examination, but it does not require a blood draw.
 
 **What** PCA on the 51 blood features of part 3.
 **Why** To check whether samples cluster by biology (smoking, sex, age) or by a technical factor (exam period).
