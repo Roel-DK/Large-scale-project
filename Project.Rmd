@@ -3,16 +3,15 @@ title: "Project_markdown"
 output: html_document
 date: "2026-11-19"
 ---
-## Libraries toevoegen
+## Adding Libraries 
 ```{r setup, include=FALSE}
 library(tidyverse)
 library(dplyr)
 library(ggplot2)
 ```
 
-## R Markdown
-Data downloaden, hier is mijn effectiefe data "dataset" genoemd en de code-allocaties noemt "names"
-De Head van beide is gegeven om een idee te krijgen.
+What We load the NHANES 2021-2023 data into R. dataset is our actual data, read from NHANES_20212023_merged_filtered.csv (the merged and filtered NHANES 2021-2023 file). names is read from data_filtered.csv and contains the code allocations, i.e. which variable code stands for which variable. We print the head of both with head() to get an idea of their structure.
+Why To check that both NHANES files were loaded correctly (right file, columns and values as expected) and to get a first impression of the variables, such as cotinine, systolic blood pressure and age, before any filtering or modelling.
 
 ```{r}
 dataset <- read_csv("NHANES_20212023_merged_filtered.csv")
