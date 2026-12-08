@@ -58,7 +58,7 @@ dataset %>%
 ```
 
 **What** We plot the same comparison with combined age groups of 10 years: mean cotinine (LBXCOT) per age group, after dropping NA's for cotinine and age. There is a clear drop-off with age, even though the number of people does not fall as sharply. The NA's are plotted separately to get an idea of their distribution.
-**Why** To see the age trend in cotinine more clearly than with individual ages, and to check that the drop-off is not simply caused by fewer people in the older groups.
+**Why** To see the age trend in cotinine more clearly than with individual ages, and to check that the drop-off is not simply caused by fewer people in the older groups. Here we see that from the age of 16 onwards there are a significant levels of cotinine present in the participants.
 
 ```{r}
 dataset %>%
@@ -81,12 +81,12 @@ dataset %>%
   theme_minimal()
 ```
 
-**What** From here on we filter on age and keep only adults. We make this decision because we want to be sure that the cotinine levels come from voluntary smoking and not from household (passive) exposure. This cut-off does not eliminate passive exposure perfectly, but that is not completely possible anyway. After the filter we drop the NA's for cotinine and age, and plot the mean cotinine (LBXCOT) per age in a bar plot.
+**What** From here on we filter on age and keep only >= 16. We make this decision because we want to be sure that the cotinine levels come from voluntary smoking and not from household (passive) (see previously). This cut-off does not eliminate passive exposure perfectly, but that is not completely possible anyway. After the filter we drop the NA's for cotinine and age, and plot the mean cotinine (LBXCOT) per age in a bar plot.
 **Why** To limit the influence of involuntary smoke exposure on the cotinine levels, and to see how the age pattern looks in the adult population.
 
 ```{r}
 Dataset_oud = dataset %>%
-  filter(RIDAGEYR > 18) %>% # filter op leeftijd
+  filter(RIDAGEYR > 16) %>% # filter op leeftijd
   drop_na(LBXCOT, RIDAGEYR) %>% # drop de na
   group_by(RIDAGEYR) %>% # groep bij leeftijd (optellen)
   summarise(mean_nicotine = mean(LBXCOT), .groups = "drop") %>% # bereken de gemiddelde cotinine
@@ -141,13 +141,13 @@ Witte bloedcellen: LBXWBCSI
 Lymfocyten: LBXLYPCT
 CRP: LBXHSCRP
 
-**What** We made a list of the features that seemed most interesting to us. They were chosen manually, based on biological knowledge: variables we were curious about to see whether they would show an effect. For each variable we checked whether the values diverge strongly and whether a cut-off is needed. For CRP (LBXHSCRP) this was the case: we are interested in elevated baseline levels, so to avoid confusing the model with people who have an acute infection (and therefore temporarily very high CRP), we set a cut-off (LBXHSCRP < 20) that removes them from the data. Blood pressure is measured three times per person, so we compute the average systolic blood pressure (avg_sys) from the three measurements. We keep adults (18+), select the features (avg_sys, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) and drop all rows with NA's.
+**What** We made a list of the features that seemed most interesting to us. They were chosen manually, based on biological knowledge: variables we were curious about to see whether they would show an effect. For each variable we checked whether the values diverge strongly and whether a cut-off is needed. For CRP (LBXHSCRP) this was the case: we are interested in elevated baseline levels, so to avoid confusing the model with people who have an acute infection (and therefore temporarily very high CRP), we set a cut-off (LBXHSCRP < 20) that removes them from the data. Blood pressure is measured three times per person, so we compute the average systolic blood pressure (avg_sys) from the three measurements. We keep participants ages 16 and older, select the features (avg_sys, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) and drop all rows with NA's.
 **Why** To collect the features we are most interested in. It is not yet certain that we will actually use all of them, but this gives us one filtered dataset to explore and model from.
 
 ```{r}
 data_filtered <- dataset %>% 
   mutate(avg_sys = (BPXOSY1 + BPXOSY2 + BPXOSY3)/3) %>% # berekening voor de gemiddelde systolische bloeddruk. Dit omdat bloeddruk telkens 3 maal gemeten wordt per patient
-  filter(RIDAGEYR >= 18) %>% # filter opnieuw voor 18+ (eerder behandeld)
+  filter(RIDAGEYR >= 16) %>% # filter opnieuw voor ouder dan 16 (eerder behandeld)
   select(avg_sys, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) %>% # interessante features verzamelen
   drop_na() # haal de na's weg
 data_filtered <- data_filtered %>%
