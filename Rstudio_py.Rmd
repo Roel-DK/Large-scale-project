@@ -2,15 +2,23 @@
 title: "R Notebook"
 output: html_notebook
 ---
+
+**What** Declaring seven Python packages (pandas, numpy, matplotlib, seaborn, requests, statsmodels, scikit-learn) for your R Markdown session with py_require().
+**Why** Reticulate uses this to build a temporary Python environment with exactly these packages.
 ```{r}
 library(reticulate)
 py_require(c("pandas", "numpy", "matplotlib", "seaborn",
              "requests", "statsmodels", "scikit-learn"))
 ```
+
+**What** py_config() shows which Python reticulate is using: its path, version, and loaded packages.
+**Why** It lets you confirm the environment with your py_require() packages is actually active before you run Python chunks.
 ```{r}
 reticulate::py_config()
 ```
 
+**What** Importing the Python libraries: pandas/numpy for data, matplotlib/seaborn for plots, requests for downloading, and scikit-learn's scalers and train/test splitter.
+**Why** This loads everything the later chunks need, and it only works because py_require() set up the environment first.
 
 ```{python}
 import pandas as pd
@@ -23,13 +31,17 @@ from sklearn.model_selection import train_test_split
 
 ```
 
+**What** Loading the filtered NHANES 2021-2023 CSV into a pandas DataFrame and displaying it.
+**Why** This gives you the dataset for the analysis and a first look at its columns and size.
 ```{python}
 import pandas as pd
 
 data = pd.read_csv("NHANES_20212023_merged_filtered.csv")
 data
 ```
-Define the features, and the target. Also MAKE the target bc its a calculation based on cotinin levels.
+
+**What** Your code defines the 7 features, builds the binary target smoker from cotinine (LBXCOT >= 10 ng/mL), keeps only those columns, and drops rows with missing values.
+**Why** A classifier needs a 0/1 label, and NHANES has no "smoker" column, so you derive it from the cotinine biomarker. 10 ng/mL is a common serum cutoff for active smoking.
 ```{python}
 import pandas as pd
 
@@ -58,7 +70,8 @@ df_ml = df[features + [target]]
 df_ml = df_ml.dropna()
 ```
 
-## Split the dataset in training set and testing set. 80/20
+**What** Splitting the data 80/20 into training and test sets, with a fixed seed (random_state=42) and stratify=y.
+**Why** The model learns on the 80% and is judged on the 20% it never saw, which gives an honest estimate of performance. Stratifying keeps the smoker/non-smoker ratio the same in both sets, which matters because smokers are the minority. The fixed seed makes the split reproducible.
 ```{python}
 X = df_ml[features]
 y = df_ml[target]
@@ -71,6 +84,8 @@ X_train, X_test, y_train, y_test = train_test_split(
 )
 ```
 
+**What** Printing the column names of df_ml as a list.
+**Why**: It confirms that the dataframe holds exactly your 7 features plus smoker, before you move on to modeling.
 ```{python}
 print(df_ml.columns.tolist())
 ```
@@ -79,6 +94,8 @@ print(df_ml.columns.tolist())
 
 ## First we are testing a logistic regression model on the dataset.
 
+**What**: Standardizing the features (mean 0, standard deviation 1) by fitting the scaler on the training set only, then applying that same transformation to the test set.
+**Why**: Features like age, glucose and cholesterol are on different scales, and scale-sensitive models (logistic regression, ...) perform better when they're comparable. Fitting on the training data only prevents information from the test set leaking into the model.
 ```{python}
 from sklearn.preprocessing import StandardScaler
 
@@ -90,6 +107,9 @@ X_test_scaled = scaler.transform(X_test)
 
 
 IMPLEMENTING MACHINELEARNING
+
+**What**: Training a logistic regression classifier on the scaled training data, with up to 1000 iterations allowed for the solver to converge.
+**Why**: Logistic regression is a good first model for a binary outcome (smoker vs. non-smoker). It's fast, and its coefficients show how each feature relates to smoking status, which suits your health-data question.
 ```{python}
 from sklearn.linear_model import LogisticRegression
 
@@ -97,7 +117,11 @@ lr = LogisticRegression(max_iter=1000)
 
 lr.fit(X_train_scaled, y_train)
 ```
+
 PREDICTION TESTING
+
+**What** Using the trained model to predict on the test set: y_pred_lr holds the 0/1 class predictions, and y_prob_lr holds the predicted probability of being a smoker
+**Why** You need both to evaluate the model. The class predictions feed metrics like precision, recall and the confusion matrix, while the probabilities are needed for ROC-AUC and for adjusting the decision threshold.
 ```{python}
 y_pred_lr = lr.predict(X_test_scaled)
 y_prob_lr = lr.predict_proba(X_test_scaled)[:,1]
@@ -105,6 +129,8 @@ y_prob_lr = lr.predict_proba(X_test_scaled)[:,1]
 
 SCORES FROM TEST
 
+**What** Scoring the model on the test set: accuracy, ROC-AUC, and a per-class report with precision, recall and F1.
+**Why** This shows how well the model generalizes to unseen data. Accuracy alone can mislead when smokers are a minority, so AUC (ranking quality across all thresholds) and the recall/precision for the smoker class give the real picture.
 ```{python}
 from sklearn.metrics import (
     accuracy_score,
@@ -126,8 +152,10 @@ print(classification_report(y_test, y_pred_lr))
 
 
 Logistic regression achieved an accuracy of 80.1%, however this performance was misleading due to class imbalance. The model classified all participants as non-smokers, resulting in a recall of 0 for the smoker class. The ROC-AUC was 0.61, indicating only limited discriminatory ability. This suggests that the selected demographic and clinical variables contain insufficient information to reliably predict smoking status using a standard logistic regression model.
-in het Roels: model is lui geworden en heeft alles als non-smoker gekozen. We moeten opnieuw proberen met de groepen gebalanceerd, op deze manier word het model verplicht om te zoeken voor mogelijkse correlaties. Als dit niet werkt proberen we andere features die mogelijks meer te maken kunnen hebben met roken.
 
+
+**What** Retraining the logistic regression with class_weight="balanced", so errors on the smoker class count more during fitting.
+**Why** Smokers are the minority, so the first model may have favored non-smokers. Balanced weights push it to catch more smokers (higher recall), usually at the cost of some precision and accuracy.
 ```{python}
 lr = LogisticRegression(
     max_iter=1000,
@@ -137,6 +165,8 @@ lr = LogisticRegression(
 lr.fit(X_train_scaled, y_train)
 ```
 
+**What** Re-predicting on the test set with the balanced model and printing accuracy, AUC and the classification report.
+**Why** This lets you compare directly against the first model's scores, to see whether balancing improved recall for smokers and what it cost in precision and accuracy.
 ```{python}
 y_pred_lr = lr.predict(X_test_scaled)
 y_prob_lr = lr.predict_proba(X_test_scaled)[:,1]
@@ -158,11 +188,12 @@ print(classification_report(y_test, y_pred_lr))
 ```
 
 
+
 Logistic regression with balanced class weights achieved an accuracy of 56.3% and an ROC-AUC of 0.61. While overall accuracy decreased compared to the unweighted model, recall for smokers increased from 0% to 60%, indicating improved identification of the minority class. However, precision for smokers remained low (25%), suggesting a substantial number of false positive classifications. Overall, the selected demographic and clinical variables showed limited predictive power for smoking status.
 
 
-PROBEREN MET ANDERE FEATURES
-
+**What**: Building a second feature set: the average of three systolic BP readings, plus age, cholesterol, CRP (inflammation), white blood cell count, income ratio and alcohol intake. Then keeping only those columns and dropping rows with missing values.
+**Why**: Averaging the three readings gives a more stable blood pressure value than a single measurement. CRP and white blood cells are known to differ in smokers, so they may predict smoking status better than glucose or BMI.
 ```{python}
 df["mean_sysBP"] = df[
     ["BPXOSY1", "BPXOSY2", "BPXOSY3"]
@@ -183,6 +214,9 @@ df_ml2 = df[features2 + [target]]
 df_ml2 = df_ml2.dropna()
 ```
 
+
+**What**: Splitting the second dataset (df_ml2) 80/20 into training and test sets, with the same seed and stratification as before.
+**Why**: The new features need their own train/test split so you can evaluate model 2 on unseen data and compare it fairly with model 1.
 ```{python}
 X = df_ml2[features2]
 y = df_ml2[target]
@@ -195,7 +229,8 @@ X_train2, X_test2, y_train2, y_test2 = train_test_split(
 )
 ```
 
-
+**What**: Fitting a fresh StandardScaler on X_train2 and applying it to both the training and test sets of the second feature set.
+**Why**: The new features have different scales and distributions, so they need their own scaler. Fitting on the training data only keeps test information out of the model.
 ```{python}
 scaler = StandardScaler()
 
@@ -204,12 +239,18 @@ X_test_scaled2 = scaler.transform(X_test2)
 ```
 
 PREDICTION TESTING
+
+**What**: Predicting on the second test set.
+**Why**: You need these to score model 2 and compare it with model 1.
 ```{python}
 y_pred_lr2 = lr.predict(X_test_scaled2)
 y_prob_lr2 = lr.predict_proba(X_test_scaled2)[:,1]
 ```
+
 SCORES FROM TEST
 
+**What**: Scoring model 2 on its own test set: accuracy, ROC-AUC, and the per-class report.
+**Why**: This gives you numbers to compare against model 1, to see whether the new features (CRP, white blood cells, income, alcohol) predict smoking status better.
 ```{python}
 from sklearn.metrics import (
     accuracy_score,
@@ -234,8 +275,10 @@ Accuracy is almost the same but the AUC is worse, so by definition the model wit
 ################################################################################################################################
 RANDOM FOREST
 
-## We balanceren nu altijd, want dit probleem zal zich anders herhalen.
+## We always perform balancing now, because otherwise this problem will recur.
 
+**What**: Training a random forest (500 trees, balanced class weights) on the unscaled first feature set, predicting on the test set, and printing accuracy, AUC and the classification report.
+**Why**: A random forest can capture non-linear effects and interactions between features that logistic regression misses, so it's a good comparison model. It doesn't need scaling, which is why you use X_train and X_test instead of the scaled versions.
 ```{python}
 from sklearn.ensemble import RandomForestClassifier
 
@@ -267,6 +310,8 @@ print(classification_report(y_test, y_pred_rf))
 Accuracy 0.75
 AUC 0.62
 
+**What**: Plotting the random forest's confusion matrix on the test set, with the counts of correct and incorrect predictions for non-smokers and smokers.
+**Why**: It shows the types of errors the model makes: smokers missed (false negatives) versus non-smokers wrongly flagged (false positives). Accuracy and AUC hide this, and it matters for a health-screening question.
 ```{python}
 from sklearn.metrics import ConfusionMatrixDisplay
 import matplotlib.pyplot as plt
@@ -292,8 +337,10 @@ Overall, the Random Forest model demonstrated superior predictive performance an
 ----------------------------------------------------------------------------------------------------------------------------
 RANDOM FOREST DIFFERENT FEATURES
 
-defining features
+Defining features
 the kind of features used can influence how many subjects are left, in this case there are less subjects.
+**What**: Defining a third feature set (the same as model 2, but without white blood cell count), building df_rf2 with only those columns plus smoker, and dropping rows with missing values.
+**Why**: Each extra feature with missing values removes more subjects, so the feature choice directly sets your sample size. Dropping a feature can bring subjects back, which may help the random forest.
 ```{python}
 features_rf2 = [
     "RIDAGEYR",   # age
@@ -310,7 +357,8 @@ df_rf2 = df[features_rf2 + [target_rf2]].dropna()
 ```
 
 
-Split the data 80/20
+**What**: Splitting the third dataset (df_rf2) 80/20 into training and test sets, with the same seed and stratification as before.
+**Why**: The random forest on this feature set needs its own split so you can evaluate it on unseen data and compare it fairly with the other models.
 
 ```{python}
 from sklearn.model_selection import train_test_split
@@ -327,8 +375,8 @@ X_train_rf2, X_test_rf2, y_train_rf2, y_test_rf2 = train_test_split(
 )
 ```
 
-train the data
-
+**What**: Training a second random forest (500 trees, balanced class weights) on the training data of the third feature set.
+**Why**: This tests whether the blood pressure, CRP, income and alcohol features can predict smoking status, and lets you compare it with the random forest on the first feature set.
 ```{python}
 from sklearn.ensemble import RandomForestClassifier
 
@@ -341,14 +389,17 @@ rf_model2 = RandomForestClassifier(
 rf_model2.fit(X_train_rf2, y_train_rf2)
 
 ```
-test the data with the test-data (pretty self-explanatory)
+
+**What**: Predicting on the third test set with rf_model2, storing class 
+predictions in y_pred_rf2 and smoker probabilities in y_prob_rf2.
+**Why**: You need both to score the model: the class predictions for precision, recall and the confusion matrix, and the probabilities for ROC-AUC.
 ```{python}
 y_pred_rf2 = rf_model2.predict(X_test_rf2)
 y_prob_rf2 = rf_model2.predict_proba(X_test_rf2)[:, 1]
 ```
 
-print out the outcomes
-
+**What**: Printing the scores of the second random forest on its test set: accuracy, AUC, and the per-class precision, recall and F1.
+**Why**: This shows how well the blood pressure, CRP, income and alcohol features predict smoking status, and gives you numbers to compare with your earlier models.
 ```{python}
 from sklearn.metrics import (
     accuracy_score,
@@ -363,10 +414,11 @@ print(classification_report(y_test_rf2, y_pred_rf2))
 
 Accuracy 0.76
 AUC 0.74
-this model appears to be more accurate
+This model appears to be more accurate
 
-## generate the confusion matrix to get an idea of accuracy etc.
 
+**What**: Plotting the confusion matrix of rf_model2 on its test set, with the counts of correct and wrong predictions for non-smokers and smokers.
+**Why**: It shows which errors the model makes: smokers missed (false negatives) or non-smokers wrongly flagged (false positives). Accuracy alone hides this, especially with fewer subjects and fewer smokers in this test set.
 ```{python}
 from sklearn.metrics import ConfusionMatrixDisplay
 import matplotlib.pyplot as plt
@@ -382,11 +434,11 @@ plt.title("Random Forest 2 Confusion Matrix")
 plt.show()
 ```
 
-extra code voor de foutjes te corrigeren:
-1. Only participants aged 16 or older (same as Parts 2 and 3).
-2. ALQ130 codes 777 (refused) and 999 (don't know) set to missing.
-3. Participants without cotinine removed (they were counted as non-smoker).
-4. Models on set 2 are trained on set 2, and LR and RF use the same features.
+
+Corrected code 
+
+**What**: One script that does the whole analysis. It cleans the data (age ≥16, valid cotinine, 777/999 codes in ALQ130 set to NaN), builds smoker and mean_sysBP, and runs five models through run_model(): LR, balanced LR and RF on set 1, and balanced LR and RF on set 2. It then prints the scores, the logistic regression coefficients and the RF permutation importances, and saves a two-panel figure (fig3.png): (a) metrics per model, (b) the confusion matrix of RF set 2.
+**Why**: It replaces your step-by-step chunks with one reproducible run, and it fixes the earlier problems (missing cotinine counted as non-smoker, 777/999 codes, shared variable names between models).
 
 ```{python}
 import pandas as pd
@@ -469,8 +521,9 @@ plt.show()
 
 
 
-## Poging tot validation
-
+## Attempt validation
+**What**: A revised version of the full script. It now splits the data 60/20/20 into train, validation and test sets. For each model it tunes C (logistic regression) or n_estimators/max_depth (random forest) on validation AUC. It then refits on train+validation and scores once on the untouched test set.The two feature lists are replaced by one "better" list.
+**Why**: Tuning on a separate validation set keeps the test set clean, so the final scores are an honest estimate. Refitting on train+validation gives the final model more data
 
 ```{python}
 import pandas as pd
@@ -491,7 +544,7 @@ df["smoker"] = (df["LBXCOT"] >= 10).astype(int)
 df["mean_sysBP"] = df[["BPXOSY1", "BPXOSY2", "BPXOSY3"]].mean(axis=1)
 target = "smoker"
 
-#gebruik de betere features
+#Use the better features
 features = ["RIDAGEYR", "mean_sysBP", "LBXTC", "LBXHSCRP", "LBXWBCSI", "INDFMPIR", "ALQ130"]
 
 from sklearn.model_selection import train_test_split
@@ -663,8 +716,7 @@ plt.show()
 
 ```
 
-## De AUC kan een klein beetje geoptimaliseerd worden maar dit neemt accuracy weg.
-## The AUC can be slightly improved by optimalising for hyperparameters, but in both cases the accuracy is lowered because of it. Suprisingly the original usage of jsut test and train provides better results.
+## The AUC can be slightly improved by optimalising for hyperparameters, but in both cases the accuracy is lowered because of it. Suprisingly the original usage of just test and train provides better results.
 
 
 
