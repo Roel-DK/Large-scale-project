@@ -224,8 +224,6 @@ data_filtered %>%
 **What** PCA on the 51 blood features of part 3.
 **Why** To check whether samples cluster by biology (smoking, sex, age) or by a technical factor (exam period).
 ```{r}
-library(tidyverse)
-
 data <- read_csv("NHANES_20212023_merged_filtered.csv")
 pop <- data %>% filter(RIDAGEYR >= 16, !is.na(LBXCOT))
 
@@ -398,7 +396,6 @@ cor(data_filtered$log2_cot, data_filtered$RIDAGEYR)
 **What** We plot the age-adjusted predicted systolic blood pressure across the observed range of log2-cotinine.
 **Why** This figure visualizes the estimated association from the multivariable regression model while holding age constant, making the effect of cotinine easier to interpret.
 ```{r}
-install.packages("ggeffects")
 library(ggeffects)
 plot(ggpredict(m1, terms = "log2_cot")) +
   labs(x = "log2(Cotinine)",
@@ -416,7 +413,7 @@ PART 3: Multiple testing
 **Model per feature:** `z(feature) ~ log2_cot + age + sex`, one linear model per feature.
 
 ```{r}
-library(tidyverse); library(broom); library(ggrepel); library(knitr)
+library(broom); library(ggrepel); library(knitr)
 ```
 
 **What** We start from the full dataset (not from `data_filtered`) and keep participants aged 16 or older with a cotinine measurement.
