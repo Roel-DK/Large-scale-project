@@ -469,6 +469,205 @@ plt.show()
 
 
 
+## Poging tot validation
+
+
+```{python}
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.inspection import permutation_importance
+from sklearn.metrics import (accuracy_score, roc_auc_score, classification_report,
+    confusion_matrix, precision_score, recall_score, f1_score, ConfusionMatrixDisplay)
+
+df = pd.read_csv("NHANES_20212023_merged_filtered.csv")
+df = df[(df["RIDAGEYR"] >= 16) & df["LBXCOT"].notna()].copy()
+df["ALQ130"] = df["ALQ130"].replace([777, 999], np.nan)
+df["smoker"] = (df["LBXCOT"] >= 10).astype(int)
+df["mean_sysBP"] = df[["BPXOSY1", "BPXOSY2", "BPXOSY3"]].mean(axis=1)
+target = "smoker"
+
+#gebruik de betere features
+features = ["RIDAGEYR", "mean_sysBP", "LBXTC", "LBXHSCRP", "LBXWBCSI", "INDFMPIR", "ALQ130"]
+
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import (
+    accuracy_score,
+    roc_auc_score,
+    classification_report,
+    confusion_matrix)
+
+def run_model(name, model, feature_list, scale):
+
+    data_model = df[feature_list + [target]].dropna()
+
+    X = data_model[feature_list]
+    y = data_model[target]
+
+    # Test set (20%)
+    X_temp, X_test, y_temp, y_test = train_test_split(
+        X,
+        y,
+        test_size=0.20,
+        random_state=42,
+        stratify=y)
+
+    # Validation set (20% of total)
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_temp,
+        y_temp,
+        test_size=0.25,
+        random_state=42,
+        stratify=y_temp)
+
+    if scale:
+        scaler = StandardScaler()
+
+        X_train = scaler.fit_transform(X_train)
+        X_val = scaler.transform(X_val)
+        X_test = scaler.transform(X_test)
+
+    # Hyperparameter tuning
+
+    if isinstance(model, LogisticRegression):
+
+        best_auc = -1
+        best_C = None
+
+        for C in [0.01, 0.1, 1, 10, 100]:
+
+            candidate = LogisticRegression(
+                max_iter=1000,
+                C=C,
+                class_weight=model.class_weight)
+
+            candidate.fit(X_train, y_train)
+
+            val_prob = candidate.predict_proba(X_val)[:, 1]
+
+            auc = roc_auc_score(y_val, val_prob)
+
+            if auc > best_auc:
+                best_auc = auc
+                best_C = C
+
+        print(f"{name} best C = {best_C}")
+
+        X_train_final = np.vstack([X_train, X_val])
+        y_train_final = np.concatenate([y_train, y_val])
+
+        model = LogisticRegression(
+            max_iter=1000,
+            C=best_C,
+            class_weight=model.class_weight)
+
+        model.fit(X_train_final, y_train_final)
+
+    elif isinstance(model, RandomForestClassifier):
+
+        best_auc = -1
+        best_params = None
+
+        for n_estimators in [100, 300, 500]:
+            for max_depth in [5, 10, 20, None]:
+
+                candidate = RandomForestClassifier(
+                    n_estimators=n_estimators,
+                    max_depth=max_depth,
+                    random_state=42,
+                    class_weight=model.class_weight)
+
+                candidate.fit(X_train, y_train)
+
+                val_prob = candidate.predict_proba(X_val)[:, 1]
+
+                auc = roc_auc_score(y_val, val_prob)
+
+                if auc > best_auc:
+                    best_auc = auc
+                    best_params = (n_estimators, max_depth)
+
+        print(f"{name} best parameters = {best_params}")
+
+        X_train_final = pd.concat(
+            [pd.DataFrame(X_train), pd.DataFrame(X_val)],
+            ignore_index=True)
+
+        y_train_final = pd.concat(
+            [pd.Series(y_train), pd.Series(y_val)],
+            ignore_index=True)
+
+        model = RandomForestClassifier(
+            n_estimators=best_params[0],
+            max_depth=best_params[1],
+            random_state=42,
+            class_weight=model.class_weight)
+
+        model.fit(X_train_final, y_train_final)
+
+    # Test set evaluation
+
+    y_pred = model.predict(X_test)
+    y_prob = model.predict_proba(X_test)[:, 1]
+
+    print("\n=====", name, "=====")
+    print("Test n:", len(y_test))
+    print("Accuracy:", round(accuracy_score(y_test, y_pred), 3))
+    print("AUC:", round(roc_auc_score(y_test, y_prob), 3))
+    print(classification_report(y_test, y_pred, zero_division=0))
+    print(confusion_matrix(y_test, y_pred))
+
+    return model, X_test, y_test, y_pred, y_prob
+
+models = {
+    "LR set 1": (LogisticRegression(max_iter=1000), features, True),
+    "LR bal. set 1": (LogisticRegression(max_iter=1000, class_weight="balanced"), features, True),
+    "RF set 1": (RandomForestClassifier(n_estimators=500, random_state=42, class_weight="balanced"), features, False),
+    "LR bal. set 2": (LogisticRegression(max_iter=1000, class_weight="balanced"), features2, True),
+    "RF set 2": (RandomForestClassifier(n_estimators=500, random_state=42, class_weight="balanced"), features2, False),
+}
+results = {name: run_model(name, *settings) for name, settings in models.items()}
+
+# Feature importance
+coefs = pd.Series(results["LR bal. set 1"][0].coef_[0], index=features)
+print(coefs.sort_values(key=abs, ascending=False))
+rf, X_te, y_te, y_pr, _ = results["RF set 2"]
+imp = permutation_importance(rf, X_te, y_te, scoring="roc_auc", n_repeats=30, random_state=42)
+print(pd.Series(imp.importances_mean, index=features2).sort_values(ascending=False))
+
+# Figure 3
+scores = pd.DataFrame({name: {"Accuracy": accuracy_score(r[2], r[3]),
+                              "AUC": roc_auc_score(r[2], r[4]),
+                              "Precision": precision_score(r[2], r[3], zero_division=0),
+                              "Recall": recall_score(r[2], r[3]),
+                              "F1": f1_score(r[2], r[3])}
+                       for name, r in results.items()}).T
+fig, ax = plt.subplots(1, 2, figsize=(11, 3.8), gridspec_kw={"width_ratios": [2.2, 1]})
+scores.plot.bar(ax=ax[0], rot=0)
+ax[0].set_ylim(0, 1.2)
+ax[0].legend(ncol=5, fontsize=8, loc="upper center")
+ax[0].tick_params(axis="x", labelsize=8)
+ConfusionMatrixDisplay.from_predictions(y_te, y_pr, display_labels=["Non-smoker", "Smoker"],
+                                        cmap="Blues", ax=ax[1], colorbar=False)
+ax[0].set_title("a", loc="left", fontweight="bold")
+ax[1].set_title("b", loc="left", fontweight="bold")
+plt.tight_layout()
+plt.savefig("fig3.png", dpi=300)
+plt.show()
+
+
+
+```
+
+## De AUC kan een klein beetje geoptimaliseerd worden maar dit neemt accuracy weg.
+## The AUC can be slightly improved by optimalising for hyperparameters, but in both cases the accuracy is lowered because of it. Suprisingly the original usage of jsut test and train provides better results.
+
+
+
 
 
 
