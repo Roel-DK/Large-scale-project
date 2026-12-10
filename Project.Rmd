@@ -8,6 +8,8 @@ date: "2026-11-19"
 library(tidyverse)
 library(dplyr)
 library(ggplot2)
+library(tidyr)
+library(car)
 ```
 
 **What** We load the NHANES 2021-2023 data into R. dataset is our actual data, read from NHANES_20212023_merged_filtered.csv. names is read from data_filtered.csv and contains the code allocations.We print the head of both with head() to get an idea of their structure.
@@ -36,9 +38,9 @@ ggplot(na_df, aes(x = reorder(Variabele, Aantal_NA), y = Aantal_NA)) +
   geom_col(fill = "steelblue") +
   coord_flip() +
   labs(
-    title = "Aantal missende waarden per variabele",
-    x = "Variabele",
-    y = "Aantal NA"
+    title = "Missing values per feature",
+    x = "Feature",
+    y = "Missing values"
   ) +
   theme_minimal() +
   theme(
@@ -61,9 +63,9 @@ ggplot(na_df, aes(x = reorder(Variabele, Aantal_NA), y = Aantal_NA)) +
   geom_col(fill = "steelblue") +
   coord_flip() +
   labs(
-    title = "Aantal missende waarden per variabele (< 5000)",
-    x = "Variabele",
-    y = "Aantal NA"
+    title = "Missing values per feature (< 5000)",
+    x = "Feature",
+    y = "Missing values"
   ) +
   theme_minimal() +
   theme(
@@ -140,7 +142,7 @@ Dataset_oud = dataset %>%
   filter(RIDAGEYR > 16) %>% # filter op leeftijd
   drop_na(LBXCOT, RIDAGEYR) %>% # drop de na
   group_by(RIDAGEYR) %>% # groep bij leeftijd (optellen)
-  summarise(mean_nicotine = mean(LBXCOT), .groups = "drop") %>% # bereken de gemiddelde cotinine
+  summarise(mean_nicotine = mean(LBXCOT), .groups = "drop") %>% 
   ggplot(aes(x = RIDAGEYR, y = mean_nicotine)) +
   geom_col() +
   labs(
@@ -158,18 +160,18 @@ Dataset_oud
 ```{r}
 dataset <- dataset %>%
   mutate(
-    smoker = if_else(LBXCOT >= 10, "smoker", "non-smoker") # threshold instellen
+    smoker = if_else(LBXCOT >= 10, "smoker", "non-smoker") 
   )
 
 dataset %>%
   drop_na(RIDAGEYR, smoker) %>%
   mutate(age_group = cut(
     RIDAGEYR,
-    breaks = seq(20, 90, by = 10), # verdeel de leeftijsgroepen weer per 10
+    breaks = seq(20, 90, by = 10), 
     include.lowest = TRUE
   )) %>%
   ggplot(aes(x = age_group, fill = smoker)) +
-  geom_bar(position = "fill") + # fill, om de uitkomst in procenten te visualiseren. Elke bar komt uit op de volledige lengte.
+  geom_bar(position = "fill") + 
   labs(
     x = "Age group",
     y = "Count",
@@ -188,8 +190,8 @@ BPXOSY1
 BPXOSY2
 BPXOSY3
 bp:avg_bp
-Witte bloedcellen: LBXWBCSI
-Lymfocyten: LBXLYPCT
+white bloodcells: LBXWBCSI
+lymfocyts: LBXLYPCT
 CRP: LBXHSCRP
 
 **What** We made a list of the features that seemed most interesting to us. They were chosen manually, based on biological knowledge: variables we were curious about to see whether they would show an effect. For each variable we checked whether the values diverge strongly and whether a cut-off is needed. For CRP (LBXHSCRP) this was the case: we are interested in elevated baseline levels, so to avoid confusing the model with people who have an acute infection (and therefore temporarily very high CRP), we set a cut-off (LBXHSCRP < 20) that removes them from the data. Blood pressure is measured three times per person, so we compute the average systolic blood pressure (avg_sys) from the three measurements. We keep participants ages 16 and older, select the features (avg_sys, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) and drop all rows with NA's.
@@ -197,12 +199,12 @@ CRP: LBXHSCRP
 
 ```{r}
 data_filtered <- dataset %>% 
-  mutate(avg_sys = (BPXOSY1 + BPXOSY2 + BPXOSY3)/3) %>% # berekening voor de gemiddelde systolische bloeddruk. Dit omdat bloeddruk telkens 3 maal gemeten wordt per patient
-  filter(RIDAGEYR >= 16) %>% # filter opnieuw voor ouder dan 16 (eerder behandeld)
-  select(avg_sys, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) %>% # interessante features verzamelen
-  drop_na() # haal de na's weg
+  mutate(avg_sys = (BPXOSY1 + BPXOSY2 + BPXOSY3)/3) %>% 
+  filter(RIDAGEYR >= 16) %>% 
+  select(avg_sys, LBXWBCSI, LBDLYMNO, LBXHSCRP, RIDAGEYR) %>% 
+  drop_na()
 data_filtered <- data_filtered %>%
-  filter(LBXHSCRP < 20) # threshold van de CRP instellen op 20
+  filter(LBXHSCRP < 20) 
 head(data_filtered)
 ```
 
@@ -276,14 +278,6 @@ PART 2: Testing research question
 H1: after adjusting for age, log2-cotinine is associated with systolic blood pressure.
 H0: after adjusting for age, log2-cotinine is not associated with systolic blood pressure.
 
-```{r}
-library(dplyr)
-library(tidyr)
-library(ggplot2)
-library(tidyverse)
-library(car)
-```
-
 **What** We average the three oscillometric systolic readings per participant, keep participants aged 16 years or older, and keep complete cases for blood pressure, age and cotinine.
 **Why** One average is a more stable estimate of blood pressure than a single reading. Blood pressure and cotinine are only measured in adults/adolescents who took part in the examination, so participants without these measurements cannot contribute to the model. We consider this acceptable because the missing values arise mainly from participants not being examined, rather than from the blood pressure or cotinine level itself. We therefore assume that the remaining sample is not systematically different with respect to these measurements, although we cannot verify this with the available data.
 ```{r}
@@ -334,8 +328,8 @@ m1 <- lm(avg_sys_bp ~ log2_cot + RIDAGEYR, data = data_filtered)
 
 summary(m0)
 summary(m1)
-confint(m1)          # 95% betrouwbaarheidsinterval
-anova(m0, m1)        # verbetert leeftijd het model?
+confint(m1)          
+anova(m0, m1)        
 ```
 
 **What** We add a `log2_cot * RIDAGEYR` term.
@@ -350,10 +344,10 @@ anova(m1, m2)
 **Why** Linear regression assumes linearity, roughly normal and constant-variance residuals, and no strongly collinear predictors or influential points. A VIF close to 1 means cotinine and age do not distort each other's estimates.
 ```{r}
 par(mfrow = c(2, 2))
-plot(m1)             # linearity, normality, homoscedasticity, leverage
+plot(m1)             
 par(mfrow = c(1, 1))
 
-vif(m1)              # multicollinearity
+vif(m1)              
 ```
 
 **What** We recompute the standard errors with the heteroscedasticity-robust HC3 estimator.
@@ -364,7 +358,7 @@ library(lmtest)
 
 coeftest(m1, vcov = vcovHC(m1, type = "HC3"))
 ```
-AANPASSEN !!!
+
 **What** We visualize the association between log2-cotinine and systolic blood pressure using both the crude regression line and the age-adjusted prediction from the multivariable model.
 **Why** This allows a direct comparison between the unadjusted and adjusted association. Differences between the two lines indicate the extent to which age influences the observed relationship between cotinine and blood pressure.
 ```{r}
@@ -383,6 +377,7 @@ ggplot(data_filtered, aes(x = log2_cot, y = avg_sys_bp)) +
   labs(x = "log2(Cotinine)", y = "Average systolic BP (mmHg)", colour = "Model") +
   theme_minimal()
 ```
+
 **What** We display the same crude and age-adjusted regression lines using a restricted y-axis range.
 
 **Why** The estimated effects are small relative to the overall variation in blood pressure. Zooming in makes the differences between the regression lines easier to evaluate visually.
@@ -413,6 +408,7 @@ plot(ggpredict(m1, terms = "log2_cot")) +
 
 **Interpretation (Part 2)** The crude association was null (beta = 0.03 mmHg per doubling, p = 0.479). After adjusting for age it was positive (beta = 0.22 mmHg, 95% CI 0.14 to 0.29, p < 0.001), because age acted as a negative confounder. The effect is small (about 3.7 mmHg over the whole observed range of roughly 17 doublings). The design is cross-sectional, so this is an association and not a causal effect.
 
+================================================================================================================================
 PART 3: Multiple testing
 
 **Research question:** Which blood-based laboratory features are associated with serum cotinine?
@@ -463,16 +459,15 @@ filt <- tibble(feature = cand) %>%
       miss > 0.30            ~ "too many missing (>30%)",
       nuniq < 10 | top > 0.5 ~ "almost no variation",
       TRUE ~ ""))
-table(filt$reason)     # verwacht: 53 leeg, 7 missend, 3 geen variatie
+table(filt$reason)    
 kept <- filt$feature[filt$reason == ""]
 
-# redundantie: |Spearman r| > 0.95 -> één van het paar houden
 cm <- abs(cor(pop[kept], use = "pairwise.complete.obs", method = "spearman"))
 cm[lower.tri(cm, diag = TRUE)] <- 0
 redundant <- colnames(cm)[apply(cm > 0.95, 2, any)]
-redundant              # verwacht: LBXHCT en LBXBGM
+redundant              
 features <- setdiff(kept, redundant)
-m <- length(features); m    # verwacht: 51  <- rapporteren!
+m <- length(features); m    
 ```
 
 **What** For every feature we log2-transform it if it is right-skewed (skewness above 1), standardise it to mean 0 and SD 1, and fit `z ~ log2_cot + age + sex`. We store the coefficient of cotinine, its confidence interval and p-value.
@@ -493,7 +488,7 @@ fit_one <- function(f) {
               ci_low = conf.low, ci_high = conf.high, p_raw = p.value)
 }
 res <- map_dfr(features, fit_one)
-nrow(res)        # verwacht: 51
+nrow(res)        
 ```
 
 **What** We adjust the 51 p-values with the Benjamini-Hochberg procedure (false discovery rate, FDR) and, for comparison, with Bonferroni. A feature is called significant if q < 0.05.
@@ -530,16 +525,16 @@ res <- res %>%
 ```
 ```{r}
 c(raw = sum(res$p_raw < 0.05), BH = sum(res$sig_BH),
-  bonferroni = sum(res$p_bonferroni < 0.05))   # expected: 38, 38, 36
-nrow(res)                                       # expected: 51
+  bonferroni = sum(res$p_bonferroni < 0.05))   
+nrow(res)                                       
 res %>% select(label, n, beta, p_raw, q_BH) %>% head(10)
 ```
 
 **What** A volcano plot (effect size against -log10 p, coloured by BH significance) and a histogram of the raw p-values.
 **Why** The volcano plot shows size, direction and significance of all 51 tests at once, so we can see that significance is not the same as a large effect. The p-value histogram checks for real signal: under the null hypothesis it would be flat, and a peak near 0 means true associations. The y-axis is capped at 80 because the cadmium p-value is so small that it would flatten the rest of the plot.
 ```{r}
-res <- res %>% mutate(y = pmin(-log10(p_raw), 80))   # cadmium would flatten the axis
-m <- nrow(res)                                        # 51
+res <- res %>% mutate(y = pmin(-log10(p_raw), 80))  
+m <- nrow(res)                                        
 
 volcano <- ggplot(res, aes(beta, y, colour = sig_BH)) +
   geom_point(size = 2) +
@@ -575,7 +570,7 @@ res %>% slice_head(n = 10) %>%
             `q (BH)` = format.pval(q_BH, digits = 2, eps = 1e-16)) %>%
   knitr::kable()
 
-write.csv(res, "part3_results.csv", row.names = FALSE)   # full table for GitHub
+write.csv(res, "part3_results.csv", row.names = FALSE)   
 ```
 
 **Interpretation (Part 3)** After BH correction, 38 of 51 blood features were associated with cotinine (36 after Bonferroni). The strongest associations were with blood cadmium and lead (higher with higher cotinine, as expected from tobacco smoke), and lower serum folate and vitamin D. With n of about 5,900 almost every non-zero effect becomes significant, so the effect sizes matter more than the p-values. The design is cross-sectional, and smokers also differ in diet, alcohol use and socioeconomic status, so these are associations and not causal effects.
