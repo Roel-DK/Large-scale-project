@@ -71,6 +71,7 @@ ggplot(na_df, aes(x = reorder(Variabele, Aantal_NA), y = Aantal_NA)) +
   theme(
     axis.text.y = element_text(size = 2)
   )
+nrow(na_df)
 ```
 
 
