@@ -287,7 +287,7 @@ library(car)
 **What** We average the three oscillometric systolic readings per participant, keep participants aged 16 years or older, and keep complete cases for blood pressure, age and cotinine.
 **Why** One average is a more stable estimate of blood pressure than a single reading. Blood pressure and cotinine are only measured in adults/adolescents who took part in the examination, so participants without these measurements cannot contribute to the model. We consider this acceptable because the missing values arise mainly from participants not being examined, rather than from the blood pressure or cotinine level itself. We therefore assume that the remaining sample is not systematically different with respect to these measurements, although we cannot verify this with the available data.
 ```{r}
-data_filtered <- data %>% 
+data_filtered <- dataset %>% 
   drop_na(BPXOSY3) %>%
   mutate(avg_sys_bp = (BPXOSY1 + BPXOSY2 + BPXOSY3) / 3) %>%
   filter(RIDAGEYR >= 16) %>%
@@ -403,6 +403,7 @@ cor(data_filtered$log2_cot, data_filtered$RIDAGEYR)
 **What** We plot the age-adjusted predicted systolic blood pressure across the observed range of log2-cotinine.
 **Why** This figure visualizes the estimated association from the multivariable regression model while holding age constant, making the effect of cotinine easier to interpret.
 ```{r}
+install.packages("ggeffects")
 library(ggeffects)
 plot(ggpredict(m1, terms = "log2_cot")) +
   labs(x = "log2(Cotinine)",
