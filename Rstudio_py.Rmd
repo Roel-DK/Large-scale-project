@@ -3,7 +3,7 @@ title: "R Notebook"
 output: html_notebook
 ---
 
-**What** Declaring seven Python packages (pandas, numpy, matplotlib, seaborn, requests, statsmodels, scikit-learn) for your R Markdown session with py_require().
+**What** Declaring seven Python packages (pandas, numpy, matplotlib, seaborn, requests, statsmodels, scikit-learn) for R Markdown session with py_require().
 **Why** Reticulate uses this to build a temporary Python environment with exactly these packages.
 ```{r}
 library(reticulate)
@@ -40,7 +40,7 @@ data = pd.read_csv("NHANES_20212023_merged_filtered.csv")
 data
 ```
 
-**What** Your code defines the 7 features, builds the binary target smoker from cotinine (LBXCOT >= 10 ng/mL), keeps only those columns, and drops rows with missing values.
+**What** The code defines the 7 features, builds the binary target smoker from cotinine (LBXCOT >= 10 ng/mL), keeps only those columns, and drops rows with missing values.
 **Why** A classifier needs a 0/1 label, and NHANES has no "smoker" column, so you derive it from the cotinine biomarker. 10 ng/mL is a common serum cutoff for active smoking.
 ```{python}
 import pandas as pd
@@ -85,7 +85,7 @@ X_train, X_test, y_train, y_test = train_test_split(
 ```
 
 **What** Printing the column names of df_ml as a list.
-**Why**: It confirms that the dataframe holds exactly your 7 features plus smoker, before you move on to modeling.
+**Why**: It confirms that the dataframe holds exactly the 7 features plus smoker, before we move on to modeling.
 ```{python}
 print(df_ml.columns.tolist())
 ```
@@ -109,7 +109,7 @@ X_test_scaled = scaler.transform(X_test)
 IMPLEMENTING MACHINELEARNING
 
 **What**: Training a logistic regression classifier on the scaled training data, with up to 1000 iterations allowed for the solver to converge.
-**Why**: Logistic regression is a good first model for a binary outcome (smoker vs. non-smoker). It's fast, and its coefficients show how each feature relates to smoking status, which suits your health-data question.
+**Why**: Logistic regression is a good first model for a binary outcome (smoker vs. non-smoker). It's fast, and its coefficients show how each feature relates to smoking status, which suits the research question.
 ```{python}
 from sklearn.linear_model import LogisticRegression
 
