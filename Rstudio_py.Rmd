@@ -12,7 +12,7 @@ py_require(c("pandas", "numpy", "matplotlib", "seaborn",
 ```
 
 **What** py_config() shows which Python reticulate is using: its path, version, and loaded packages.
-**Why** It lets you confirm the environment with your py_require() packages is actually active before you run Python chunks.
+**Why** It confirms that the environment with the py_require() packages is active before the Python chunks are run.
 ```{r}
 reticulate::py_config()
 ```
@@ -32,7 +32,7 @@ from sklearn.model_selection import train_test_split
 ```
 
 **What** Loading the filtered NHANES 2021-2023 CSV into a pandas DataFrame and displaying it.
-**Why** This gives you the dataset for the analysis and a first look at its columns and size.
+**Why** This loads the dataset for the analysis and gives a first look at its columns and size.
 ```{python}
 import pandas as pd
 
@@ -41,7 +41,7 @@ data
 ```
 
 **What** The code defines the 7 features, builds the binary target smoker from cotinine (LBXCOT >= 10 ng/mL), keeps only those columns, and drops rows with missing values.
-**Why** A classifier needs a 0/1 label, and NHANES has no "smoker" column, so you derive it from the cotinine biomarker. 10 ng/mL is a common serum cutoff for active smoking.
+**Why** A classifier needs a 0/1 label, and NHANES has no "smoker" column, so we derive it from the cotinine biomarker. 10 ng/mL is a common serum cutoff for active smoking.
 ```{python}
 import pandas as pd
 
@@ -121,7 +121,7 @@ lr.fit(X_train_scaled, y_train)
 PREDICTION TESTING
 
 **What** Using the trained model to predict on the test set: y_pred_lr holds the 0/1 class predictions, and y_prob_lr holds the predicted probability of being a smoker
-**Why** You need both to evaluate the model. The class predictions feed metrics like precision, recall and the confusion matrix, while the probabilities are needed for ROC-AUC and for adjusting the decision threshold.
+**Why** Both are needed to evaluate the model. The class predictions feed metrics like precision, recall and the confusion matrix, while the probabilities are needed for ROC-AUC and for adjusting the decision threshold.
 ```{python}
 y_pred_lr = lr.predict(X_test_scaled)
 y_prob_lr = lr.predict_proba(X_test_scaled)[:,1]
@@ -166,7 +166,7 @@ lr.fit(X_train_scaled, y_train)
 ```
 
 **What** Re-predicting on the test set with the balanced model and printing accuracy, AUC and the classification report.
-**Why** This lets you compare directly against the first model's scores, to see whether balancing improved recall for smokers and what it cost in precision and accuracy.
+**Why** This allows a direct comparison with the first model's scores, to see whether balancing improved recall for smokers and what it cost in precision and accuracy.
 ```{python}
 y_pred_lr = lr.predict(X_test_scaled)
 y_prob_lr = lr.predict_proba(X_test_scaled)[:,1]
@@ -216,7 +216,7 @@ df_ml2 = df_ml2.dropna()
 
 
 **What**: Splitting the second dataset (df_ml2) 80/20 into training and test sets, with the same seed and stratification as before.
-**Why**: The new features need their own train/test split so you can evaluate model 2 on unseen data and compare it fairly with model 1.
+**Why**: The new features need their own train/test split so that model 2 can be evaluated on unseen data and compare it fairly with model 1.
 ```{python}
 X = df_ml2[features2]
 y = df_ml2[target]
@@ -241,7 +241,7 @@ X_test_scaled2 = scaler.transform(X_test2)
 PREDICTION TESTING
 
 **What**: Predicting on the second test set.
-**Why**: You need these to score model 2 and compare it with model 1.
+**Why**: These are needed to score model 2 and compare it with model 1.
 ```{python}
 y_pred_lr2 = lr.predict(X_test_scaled2)
 y_prob_lr2 = lr.predict_proba(X_test_scaled2)[:,1]
@@ -250,7 +250,7 @@ y_prob_lr2 = lr.predict_proba(X_test_scaled2)[:,1]
 SCORES FROM TEST
 
 **What**: Scoring model 2 on its own test set: accuracy, ROC-AUC, and the per-class report.
-**Why**: This gives you numbers to compare against model 1, to see whether the new features (CRP, white blood cells, income, alcohol) predict smoking status better.
+**Why**: This gives numbers to compare against model 1, to see whether the new features (CRP, white blood cells, income, alcohol) predict smoking status better.
 ```{python}
 from sklearn.metrics import (
     accuracy_score,
@@ -278,7 +278,7 @@ RANDOM FOREST
 ## We always perform balancing now, because otherwise this problem will recur.
 
 **What**: Training a random forest (500 trees, balanced class weights) on the unscaled first feature set, predicting on the test set, and printing accuracy, AUC and the classification report.
-**Why**: A random forest can capture non-linear effects and interactions between features that logistic regression misses, so it's a good comparison model. It doesn't need scaling, which is why you use X_train and X_test instead of the scaled versions.
+**Why**: A random forest can capture non-linear effects and interactions between features that logistic regression misses, so it's a good comparison model. It doesn't need scaling, which is why X_train and X_test are used instead of the scaled versions.
 ```{python}
 from sklearn.ensemble import RandomForestClassifier
 
@@ -340,7 +340,7 @@ RANDOM FOREST DIFFERENT FEATURES
 Defining features
 the kind of features used can influence how many subjects are left, in this case there are less subjects.
 **What**: Defining a third feature set (the same as model 2, but without white blood cell count), building df_rf2 with only those columns plus smoker, and dropping rows with missing values.
-**Why**: Each extra feature with missing values removes more subjects, so the feature choice directly sets your sample size. Dropping a feature can bring subjects back, which may help the random forest.
+**Why**: Each extra feature with missing values removes more subjects, so the feature choice directly sets the sample size. Dropping a feature can bring subjects back, which may help the random forest.
 ```{python}
 features_rf2 = [
     "RIDAGEYR",   # age
@@ -358,7 +358,7 @@ df_rf2 = df[features_rf2 + [target_rf2]].dropna()
 
 
 **What**: Splitting the third dataset (df_rf2) 80/20 into training and test sets, with the same seed and stratification as before.
-**Why**: The random forest on this feature set needs its own split so you can evaluate it on unseen data and compare it fairly with the other models.
+**Why**: The random forest on this feature set needs its own split so that it can be evaluated on unseen data and compare it fairly with the other models.
 
 ```{python}
 from sklearn.model_selection import train_test_split
@@ -376,7 +376,7 @@ X_train_rf2, X_test_rf2, y_train_rf2, y_test_rf2 = train_test_split(
 ```
 
 **What**: Training a second random forest (500 trees, balanced class weights) on the training data of the third feature set.
-**Why**: This tests whether the blood pressure, CRP, income and alcohol features can predict smoking status, and lets you compare it with the random forest on the first feature set.
+**Why**: This tests whether the blood pressure, CRP, income and alcohol features can predict smoking status, and allows a comparison with the random forest on the first feature set.
 ```{python}
 from sklearn.ensemble import RandomForestClassifier
 
@@ -392,14 +392,14 @@ rf_model2.fit(X_train_rf2, y_train_rf2)
 
 **What**: Predicting on the third test set with rf_model2, storing class 
 predictions in y_pred_rf2 and smoker probabilities in y_prob_rf2.
-**Why**: You need both to score the model: the class predictions for precision, recall and the confusion matrix, and the probabilities for ROC-AUC.
+**Why**: Both are needed to score the model: the class predictions for precision, recall and the confusion matrix, and the probabilities for ROC-AUC.
 ```{python}
 y_pred_rf2 = rf_model2.predict(X_test_rf2)
 y_prob_rf2 = rf_model2.predict_proba(X_test_rf2)[:, 1]
 ```
 
 **What**: Printing the scores of the second random forest on its test set: accuracy, AUC, and the per-class precision, recall and F1.
-**Why**: This shows how well the blood pressure, CRP, income and alcohol features predict smoking status, and gives you numbers to compare with your earlier models.
+**Why**: This shows how well the blood pressure, CRP, income and alcohol features predict smoking status, and gives numbers to compare with the earlier models.
 ```{python}
 from sklearn.metrics import (
     accuracy_score,
@@ -438,7 +438,7 @@ plt.show()
 Corrected code 
 
 **What**: One script that does the whole analysis. It cleans the data (age ≥16, valid cotinine, 777/999 codes in ALQ130 set to NaN), builds smoker and mean_sysBP, and runs five models through run_model(): LR, balanced LR and RF on set 1, and balanced LR and RF on set 2. It then prints the scores, the logistic regression coefficients and the RF permutation importances, and saves a two-panel figure (fig3.png): (a) metrics per model, (b) the confusion matrix of RF set 2.
-**Why**: It replaces your step-by-step chunks with one reproducible run, and it fixes the earlier problems (missing cotinine counted as non-smoker, 777/999 codes, shared variable names between models).
+**Why**: It replaces the step-by-step chunks with one reproducible run, and it fixes the earlier problems (missing cotinine counted as non-smoker, 777/999 codes, shared variable names between models).
 
 ```{python}
 import pandas as pd
@@ -717,23 +717,3 @@ plt.show()
 ```
 
 ## The AUC can be slightly improved by optimalising for hyperparameters, but in both cases the accuracy is lowered because of it. Suprisingly the original usage of just test and train provides better results.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
