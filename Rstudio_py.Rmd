@@ -159,7 +159,7 @@ Logistic regression achieved an accuracy of 80.1%, however this performance was 
 ```{python}
 lr = LogisticRegression(
     max_iter=1000,
-    class_weight="balanced" # balanceer de data
+    class_weight="balanced" 
 )
 
 lr.fit(X_train_scaled, y_train)
@@ -205,7 +205,7 @@ features2 = [
     "LBXHSCRP",   # CRP
     "LBXWBCSI",   # white blood cell
     "INDFMPIR",   # +income
-    "ALQ130"      #alcohol inname
+    "ALQ130"      #alcohol intake
 ]
 # Keep only relevant columns
 df_ml2 = df[features2 + [target]]
@@ -216,7 +216,7 @@ df_ml2 = df_ml2.dropna()
 
 
 **What**: Splitting the second dataset (df_ml2) 80/20 into training and test sets, with the same seed and stratification as before.
-**Why**: The new features need their own train/test split so that model 2 can be evaluated on unseen data and compare it fairly with model 1.
+**Why**: The new features need their own train/test split so that model 2 can be evaluated on unseen data and compared fairly with model 1.
 ```{python}
 X = df_ml2[features2]
 y = df_ml2[target]
@@ -348,7 +348,7 @@ features_rf2 = [
     "LBXTC",      # cholesterol
     "LBXHSCRP",   # CRP
     "INDFMPIR",   # +income
-    "ALQ130"      # alcohol inname
+    "ALQ130"      # alcohol intake
 ]
 
 target_rf2 = "smoker"
@@ -358,7 +358,7 @@ df_rf2 = df[features_rf2 + [target_rf2]].dropna()
 
 
 **What**: Splitting the third dataset (df_rf2) 80/20 into training and test sets, with the same seed and stratification as before.
-**Why**: The random forest on this feature set needs its own split so that it can be evaluated on unseen data and compare it fairly with the other models.
+**Why**: The random forest on this feature set needs its own split so that it can be evaluated on unseen data and compared fairly with the other models.
 
 ```{python}
 from sklearn.model_selection import train_test_split
